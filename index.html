@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#09080d">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-title" content="Werewolf">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Werewolf: Christmas Night</title>
+<style>
+:root{--bg:#09080d;--panel:#14121b;--panel2:#1d1a26;--line:#2d2838;--text:#ece6da;--muted:#9b93a8;--orange:#e0682c;--blood:#c0172a;--gold:#e9b44c;--moon:#c9d3ff;--good:#3a9d64}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(1100px 650px at 85% -10%,#1c2142 0%,transparent 60%),var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;transition:background 1s;-webkit-text-size-adjust:100%}
+body.day{background:radial-gradient(1100px 650px at 85% -10%,#5a3412 0%,transparent 60%),#140e0a}
+body.over{background:radial-gradient(1100px 650px at 50% -10%,#3a0d14 0%,transparent 60%),#0c0709}
+.serif{font-family:"Copperplate","Copperplate Gothic Light",Georgia,serif;letter-spacing:.07em}
+header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(9,8,13,.9);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:20}
+header h1{font-size:18px;margin:0 4px 0 0}
+.chip{padding:3px 10px;border-radius:999px;border:1px solid var(--line);font-weight:700;font-size:13px}
+.chip.night{background:#151b3a;color:var(--moon);border-color:#2f3a75}
+.chip.day{background:#3b250e;color:var(--gold);border-color:#6d4517}
+.chip.over{background:#3a0d14;color:#ff9aa5}
+.spacer{flex:1}
+header button{padding:7px 10px;font-size:14px}
+#undoBtn:not([disabled]){border-color:#e0a050;color:#ffd08a}
+details.notesbox>summary{cursor:pointer;font-weight:700;font-size:17px}
+.notes{margin:10px 0 4px;padding-left:4px;list-style:none;font-size:18px;line-height:1.7}
+.notes .good{color:#9fe3b9}.notes .warn{color:#ff8f9c}
+details.older{margin-top:6px;opacity:.8}details.older>summary{cursor:pointer;font-size:14px;color:#aaa}
+.rules{background:linear-gradient(135deg,#1b1626,#120f19);border:1px solid var(--line);border-left:5px solid #c9a24a;border-radius:16px;padding:18px 24px 10px;margin-bottom:16px}
+.rules .lbl{display:block;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#c9a24a;font-weight:800;margin-bottom:4px}
+.rules .lbl .muted{text-transform:none;letter-spacing:0;font-weight:600}
+.rsec h3{font-family:Georgia,serif;font-size:24px;margin:16px 0 6px;color:#f3e7c9}
+.rsec ul{margin:0;padding-left:26px}
+.rsec li{font-size:21px;line-height:1.5;margin:6px 0}
+@media(max-width:600px){.rules{padding:14px 14px 8px}.rsec h3{font-size:21px}.rsec li{font-size:18px}}
+#toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:60;background:#1d1a26;border:1px solid #e0a050;color:#ffd08a;padding:10px 18px;border-radius:12px;font-weight:700;box-shadow:0 8px 30px #000a}
+.countdown{font-size:150px;font-weight:900;text-align:center;line-height:1;margin:10px 0;color:#ffd08a}
+.countdown.go{color:#ff6b7d;font-size:96px}
+main{display:grid;grid-template-columns:1fr 300px;gap:16px;padding:14px 14px 150px;max-width:1400px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.panel h2{margin:0 0 8px;font-size:18px}
+.panel h3{margin:0 0 8px;font-size:16px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;touch-action:manipulation;transition:transform .05s,border-color .15s}
+button:hover:not(:disabled){border-color:#5a5068}
+button:active:not(:disabled){transform:scale(.96)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.big{font-size:20px;padding:15px 22px;border-radius:14px;font-weight:800}
+.primary{background:var(--orange);border-color:var(--orange);color:#1a0b03}
+.danger{background:var(--blood);border-color:var(--blood);color:#fff}
+.good{background:var(--good);border-color:var(--good);color:#fff}
+.moon{background:#1e2752;border-color:#3b4a94;color:var(--moon)}
+.sun{background:#6b4215;border-color:#a66a22;color:#ffe3ad}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.center{text-align:center}
+.wide{width:100%}
+/* the script card */
+.script{position:relative;font-family:Georgia,"Times New Roman",serif;font-size:27px;line-height:1.4;padding:18px 20px 18px 22px;border-left:5px solid var(--orange);background:linear-gradient(90deg,rgba(224,104,44,.13),rgba(224,104,44,.02));border-radius:10px;margin-bottom:14px}
+.script .lbl{display:block;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:12px;letter-spacing:.14em;color:var(--orange);text-transform:uppercase;margin-bottom:6px;font-weight:700}
+.script p{margin:0 0 .45em}
+.script p:last-child{margin-bottom:0}
+.script .dir{font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:15px;color:var(--muted);font-style:italic}
+.script b{color:#fff}
+.script .name{color:#ff9a6b;font-weight:800}
+@media(max-width:600px){.script{font-size:23px;padding:14px 14px 14px 16px}}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.steps span{padding:3px 9px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--muted)}
+.steps span.now{border-color:var(--moon);color:var(--moon);background:#151b3a}
+.steps span.done{opacity:.45;text-decoration:line-through}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:12px 0}
+@media(max-width:600px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{padding:16px 8px;text-align:center;font-weight:700;font-size:17px}
+.tile.blocked{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.tile.sel{outline:3px solid var(--orange);background:#2c1a0f}
+.private{background:#101624;border:1px dashed #33406e;border-radius:10px;padding:10px 14px;margin:8px 0;color:#b9c4f0;font-size:15px}
+.result{font-size:36px;font-weight:900;text-align:center;padding:16px;border-radius:14px;margin:12px 0}
+.result.wolf{background:#3a0b12;color:#ff8f9c;border:2px solid var(--blood)}
+.result.vill{background:#0f2b1c;color:#9fe3b9;border:2px solid var(--good)}
+.result .sub{display:block;font-size:16px;font-weight:600;opacity:.85}
+.clock{font-size:84px;font-weight:900;font-variant-numeric:tabular-nums;text-align:center;line-height:1;margin:6px 0 12px}
+.clock.warn{color:#ff6b7c;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.reveal{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:800;padding:8px 0}
+.reveal.dead{color:#ff8f9c}
+.reveal.saved{color:#9fe3b9}
+.bigname{font-size:48px;font-weight:900;text-align:center;padding:18px 6px;letter-spacing:.02em;animation:pop .5s ease-out}
+.bigname.dead{color:#ff5a6e;text-shadow:0 0 30px rgba(255,0,40,.5)}
+.bigname.saved{color:#8ff0b5;text-shadow:0 0 30px rgba(0,255,120,.35)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.building{text-align:center;font-size:20px;color:var(--muted);padding:24px 0;animation:pulse 1.2s infinite}
+.players ul{list-style:none;margin:0;padding:0}
+.players li{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.players li .nm{flex:1;font-weight:600}
+.players li.dead .nm{text-decoration:line-through;opacity:.5}
+.players li button{padding:3px 9px;font-size:12px}
+.role{font-size:13px;color:var(--muted);white-space:nowrap}
+.role.w{color:#ff8f9c}
+.hideroles .role{filter:blur(7px)}
+.hideroles .role:hover,.hideroles .role:active{filter:none}
+textarea,input[type=number],select{font:inherit;color:var(--text);background:#0e0c13;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px}
+textarea{width:100%;resize:vertical}
+input[type=number]{width:80px}
+table{width:100%;border-collapse:collapse}
+td{padding:6px 4px;border-bottom:1px solid var(--line)}
+td select{width:100%}
+.deck li{margin:3px 0}
+.warn{color:#ffb4a0}
+/* sound bar */
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(12,10,16,.96);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));z-index:20}
+.bar .grid{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.bar button{padding:8px 10px;font-size:14px;white-space:nowrap}
+.bar button.on{background:#3f1220;border-color:var(--blood)}
+.bar .more{display:none}
+@media(max-width:700px){
+  .bar .grid{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .bar.open .grid{flex-wrap:wrap;overflow:visible;justify-content:center}
+  .bar .more{display:inline-block}
+  kbd{display:none}
+}
+kbd{font-size:10px;opacity:.55;margin-left:4px;border:1px solid #555;border-radius:4px;padding:0 3px}
+#settings{position:fixed;right:10px;top:calc(56px + env(safe-area-inset-top));width:min(360px,calc(100vw - 20px));max-height:75vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.6);z-index:30}
+#settings label{display:block;margin:10px 0 4px;font-size:14px;color:var(--muted)}
+#settings input[type=range]{width:100%}
+#flash{position:fixed;inset:0;background:radial-gradient(circle,rgba(200,10,30,.5),rgba(70,0,0,.9));opacity:0;pointer-events:none;z-index:50}
+#flash.go{animation:flash 2.6s ease-out}
+@keyframes flash{0%{opacity:0}4%{opacity:1}100%{opacity:0}}
+.banner{font-size:40px;font-weight:900;text-align:center;padding:20px 8px}
+/* loading / unlock overlay */
+#gate{position:fixed;inset:0;z-index:100;background:radial-gradient(800px 500px at 50% 20%,#1c2142,transparent 70%),#07060a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+#gate h2{font-size:30px;margin:0}
+#gate .bar2{width:min(320px,80vw);height:8px;border-radius:9px;background:#221d2c;overflow:hidden}
+#gate .bar2 i{display:block;height:100%;width:0;background:var(--orange);transition:width .2s}
+details.players-wrap summary{cursor:pointer;list-style:none}
+</style>
+</head>
+<body>
+<div id="flash"></div>
+<div id="gate">
+  <div style="font-size:64px">🐺</div>
+  <h2 class="serif">WEREWOLF</h2>
+  <div class="muted">Christmas Night</div>
+  <div class="bar2"><i id="loadBar"></i></div>
+  <div id="loadText" class="muted small">Loading sounds...</div>
+  <button id="gateBtn" class="big primary" hidden>🔊 Tap to begin</button>
+  <div class="muted small" style="max-width:340px">On iPhone: turn the volume up, and if you hear nothing, flip the silent switch off once.</div>
+</div>
+<header>
+  <h1 class="serif">🐺 WEREWOLF</h1>
+  <span id="phaseChip" class="chip">Setup</span>
+  <span class="spacer"></span>
+  <button data-act="toggleSettings">⚙️</button>
+  <button data-act="fullscreen" id="fsBtn">⛶</button>
+  <button data-act="undo" id="undoBtn" disabled title="Undo the last thing you tapped (key Z)">↶ Back</button>
+  <button data-act="toSetup" title="Start again from the first step with the same players">🔄 Restart</button>
+</header>
+<div id="settings" hidden></div>
+<div id="toast" hidden></div>
+<main>
+  <section><div id="stage"></div></section>
+  <aside id="side"></aside>
+</main>
+<div class="bar" id="bar"></div>
+
+<script>
+'use strict';
+/* =========================  STATE  ========================= */
+const KEY='werewolf-xmas-2026-v2';
+const DEF={phase:'setup',names:'',players:[],wolves:3,useSeer:true,useDoctor:true,docName:'Doctor',notesOpen:true,nightLog:[],useWitch:true,witchHeal:true,witchPoison:true,round:0,night:null,day:null,winner:null,dayMinutes:5,announceHealed:true,hideRoles:false,master:1,musicVol:0.6,sfxVol:1};
+let S=load();
+let showSettings=false,barOpen=false,building=false;
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s){const m=Object.assign(JSON.parse(JSON.stringify(DEF)),s);if(m.day){m.day.running=false;if(m.day.stage==='building')m.day.stage='sunrise';if(m.day.stage==='defense')m.day.stage='vote-ready';if(m.day.stage==='voting')m.day.stage='vote-ready';if(m.day.stage==='countdown')m.day.stage='pointUp';}if(m.night&&m.night.stage==='fake')m.night.stage='asleep';return m;}}catch(e){}return JSON.parse(JSON.stringify(DEF));}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+const ROLES={villager:{label:'Villager',icon:'🧑‍🌾'},werewolf:{label:'Werewolf',icon:'🐺'},seer:{label:'Seer',icon:'🔮'},doctor:{get label(){return DN();},get icon(){return DI();}},witch:{label:'Witch',icon:'🧪'},unknown:{label:'Not set',icon:'❔'}};
+const DN=()=>S.docName==='Savior'?'Savior':'Doctor',DI=()=>S.docName==='Savior'?'🛡️':'⛑️';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pName=id=>{const p=S.players.find(p=>p.id===id);return p?p.name:'nobody';};
+const N=id=>`<span class="name">${esc(pName(id))}</span>`;
+const alive=()=>S.players.filter(p=>p.alive);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+/* =========================  AUDIO ENGINE (real recorded sounds)  ========================= */
+const FILES=['howl_a','howl_b','howl_c','howl_d','pack','growl','thunder_a','thunder_b','horn_a','horn_b','horn_creepy','riser_a','riser_b','snare_roll','timp_roll','gong','boom','scare_a','scare_b','scare_c','scare_d','heartbeat','clock','bells','rooster','day_bed','day_mystery','vote_bed','night_drone','night_crickets','growl_bed','growl_low_a','growl_low_b','growl_low_c','seer','heal','witch','whisper','owl','win_village','win_wolves','accuse'];
+const B={};
+const AC=window.AudioContext||window.webkitAudioContext;
+const ctx=new AC();
+const master=ctx.createGain(),sfxBus=ctx.createGain(),musicBus=ctx.createGain();
+const comp=ctx.createDynamicsCompressor();comp.threshold.value=-4;comp.knee.value=2;comp.ratio.value=20;comp.attack.value=.001;comp.release.value=.2;
+sfxBus.connect(master);musicBus.connect(master);master.connect(comp);comp.connect(ctx.destination);
+function applyVolumes(){master.gain.setTargetAtTime(S.master,ctx.currentTime,.05);sfxBus.gain.setTargetAtTime(S.sfxVol,ctx.currentTime,.05);musicBus.gain.setTargetAtTime(S.musicVol,ctx.currentTime,.05);}
+applyVolumes();
+const T=()=>ctx.currentTime;
+function decode(ab){return new Promise((res,rej)=>{const p=ctx.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej);});}
+// change SOUND_VER whenever a sound file changes, so phones fetch the new copy
+const SOUND_VER='2026-12-08c';
+const OFFLINE_CACHE='werewolf-v1',CAN_OFFLINE='serviceWorker' in navigator&&'caches' in window&&window.isSecureContext;
+if(CAN_OFFLINE)navigator.serviceWorker.register('sw.js').catch(e=>console.warn('offline save not available',e));
+async function loadAll(){
+  let done=0;const bar=document.getElementById('loadBar'),txt=document.getElementById('loadText');
+  const queue=FILES.filter(n=>!B[n]),total=queue.length;
+  const one=async n=>{
+    for(let attempt=1;attempt<=4&&!B[n];attempt++){
+      try{const url='sounds/'+n+'.m4a?v='+SOUND_VER;const r=await fetch(url,{cache:'force-cache'});if(!r.ok)throw new Error('HTTP '+r.status);
+        if(CAN_OFFLINE){try{const c=await caches.open(OFFLINE_CACHE);if(!(await c.match(url)))await c.put(url,r.clone());}catch(e){}}
+        B[n]=await decode(await r.arrayBuffer());}
+      catch(e){console.warn('retrying sound',n,attempt,e);await new Promise(r=>setTimeout(r,400*attempt));}
+    }
+    done++;bar.style.width=(done/total*100)+'%';txt.textContent=`Loading sounds... ${done} of ${total}`;
+  };
+  await Promise.all(Array.from({length:4},async()=>{while(queue.length){await one(queue.shift());}}));
+  const missing=FILES.filter(n=>!B[n]);
+  txt.innerHTML=missing.length?`<span class="warn">${missing.length} sounds did not load.</span> <button id="retryBtn">Try again</button><br>${CAN_OFFLINE?'Connect to the internet once, then try again.':'Open the game with the "Start Werewolf" launcher, not by double-clicking the file.'}`:'All sounds ready.';
+  if(!missing.length)offlineStatus().then(t=>{if(t)txt.innerHTML+='<br>'+t;});
+  const rb=document.getElementById('retryBtn');if(rb)rb.onclick=()=>{rb.remove();loadAll();};
+  document.getElementById('gateBtn').hidden=false;
+}
+async function offlineStatus(){
+  if(!CAN_OFFLINE)return'';
+  try{
+    const c=await caches.open(OFFLINE_CACHE),keys=await c.keys();
+    // tidy away sounds from older versions
+    keys.filter(k=>k.url.includes('/sounds/')&&!k.url.includes('v='+SOUND_VER)).forEach(k=>c.delete(k));
+    const have=new Set(keys.filter(k=>k.url.includes('v='+SOUND_VER)).map(k=>k.url.split('/sounds/')[1].split('.m4a')[0]));
+    const page=await c.match('./index.html')||await c.match('./');
+    const n=FILES.filter(f=>have.has(f)).length;
+    return n===FILES.length&&page?'<b style="color:#9fe3b9">✅ Saved on this phone. It works with no internet.</b>':`<span class="warn">Saving for offline: ${n} of ${FILES.length} sounds. Stay online and reopen once.</span>`;
+  }catch(e){return'';}
+}
+let unlocked=false;
+function unlock(){
+  if(unlocked)return;unlocked=true;
+  try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+  // iPhone: a looping silent audio element moves sound to the "playback" channel so the silent switch does not mute it
+  try{const a=document.createElement('audio');a.setAttribute('playsinline','');a.loop=true;a.src='data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==';a.volume=0.01;a.play().catch(()=>{});}catch(e){}
+  ctx.resume();const s=ctx.createBufferSource();s.buffer=ctx.createBuffer(1,1,22050);s.connect(ctx.destination);s.start(0);
+  keepAwake();
+}
+let wakeLock=null;
+async function keepAwake(){try{if('wakeLock' in navigator){wakeLock=await navigator.wakeLock.request('screen');}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){ctx.resume();if(unlocked)keepAwake();}});
+
+/* play one buffer: returns {src,g} */
+function play(name,o={}){
+  const buf=B[name];if(!buf)return null;
+  const when=T()+(o.when||0),src=ctx.createBufferSource(),g=ctx.createGain();
+  src.buffer=buf;if(o.rate)src.playbackRate.value=o.rate;if(o.loop){src.loop=true;}
+  g.gain.value=o.vol==null?1:o.vol;
+  let node=src;
+  if(o.bass){const f=ctx.createBiquadFilter();f.type='lowshelf';f.frequency.value=110;f.gain.value=o.bass;node.connect(f);node=f;}
+  if(o.lp){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=o.lp;node.connect(f);node=f;}
+  node.connect(g);g.connect(o.bus||sfxBus);
+  if(o.fadeIn){g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(o.vol==null?1:o.vol,when+o.fadeIn);}
+  src.start(when,o.offset||0);
+  const h={src,g};active.add(h);src.onended=()=>active.delete(h);
+  return h;
+}
+const active=new Set();
+function fadeOut(h,sec=1){if(!h)return;const t=T();try{h.g.gain.cancelScheduledValues(t);h.g.gain.setValueAtTime(h.g.gain.value,t);h.g.gain.linearRampToValueAtTime(0,t+sec);h.src.stop(t+sec+.05);}catch(e){}}
+const lastPick={};
+function pick(key,arr){let c;do{c=arr[Math.floor(Math.random()*arr.length)];}while(arr.length>1&&c===lastPick[key]);lastPick[key]=c;return c;}
+
+/* crossfading music loop */
+function xloop(name,vol,xf=3,o={}){
+  const buf=B[name];if(!buf)return null;
+  const L={alive:true,nodes:[],g:ctx.createGain()};L.g.gain.value=0;L.g.connect(musicBus);
+  L.g.gain.setValueAtTime(0,T());L.g.gain.linearRampToValueAtTime(vol,T()+2.5);
+  const rate=o.rate||1,d=buf.duration/rate;let out=L.g;
+  if(o.lp){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=o.lp;f.connect(L.g);out=f;}
+  const sched=(when,first)=>{
+    if(!L.alive)return;
+    const s=ctx.createBufferSource(),e=ctx.createGain();s.buffer=buf;s.playbackRate.value=rate;s.connect(e);e.connect(out);
+    if(first)e.gain.setValueAtTime(1,when);else{e.gain.setValueAtTime(0,when);e.gain.linearRampToValueAtTime(1,when+xf);}
+    e.gain.setValueAtTime(1,when+d-xf);e.gain.linearRampToValueAtTime(0,when+d);
+    s.start(when);s.stop(when+d+.05);L.nodes.push(s);if(L.nodes.length>3)L.nodes.shift();
+    L.timer=setTimeout(()=>sched(when+d-xf,false),Math.max(0,(when+d-xf-T()-1.5)*1000));
+  };
+  sched(T()+.05,true);return L;
+}
+function stopX(L,fade=2){if(!L)return;L.alive=false;clearTimeout(L.timer);const t=T();L.g.gain.cancelScheduledValues(t);L.g.gain.setValueAtTime(L.g.gain.value,t);L.g.gain.linearRampToValueAtTime(0,t+fade);setTimeout(()=>{L.nodes.forEach(n=>{try{n.stop();}catch(e){}});L.g.disconnect();},fade*1000+200);}
+
+/* music beds */
+let bed=null,bedKind=null;
+function startBed(kind){
+  stopBed(2.5);bedKind=kind||null;
+  if(kind==='night'){
+    // night: crickets all around, a deep dark hum, and something growling low in the dark
+    const parts=[xloop('night_crickets',1.1,3),xloop('night_drone',1.1,4),xloop('growl_bed',1.5,2.5,{rate:.82,lp:1800})];
+    const ev=()=>{if(bed!==b)return;const r=Math.random();
+      if(r<.5)play(pick('dg',['growl_low_a','growl_low_b','growl_low_c','growl']),{vol:.75,rate:.9,lp:2200,bass:4,bus:musicBus});
+      else if(r<.78)play(pick('dh',['howl_a','howl_b','howl_c','howl_d']),{vol:.32,lp:1400,bus:musicBus});
+      else if(r<.92)play('owl',{vol:.8,bus:musicBus});else play(pick('dt',['thunder_a','thunder_b']),{vol:.35,lp:600,bus:musicBus});
+      b.timer=setTimeout(ev,rnd(12000,24000));};
+    const b={parts,timer:setTimeout(ev,9000)};bed=b;
+  }else if(kind==='day'){
+    // daytime: a curious plucked "who is it?" tune over soft thriller strings
+    bed={parts:[xloop('day_mystery',1.0,.05),xloop('day_bed',.7,2.5)]};
+  }else if(kind==='vote'){
+    // voting: a thriller track that keeps building
+    bed={parts:[xloop('vote_bed',1.1,3)]};
+  }else bed=null;
+  renderBar();
+}
+function stopBed(fade=2){if(!bed){bedKind=null;return;}clearTimeout(bed.timer);bed.parts.forEach(p=>stopX(p,fade));bed=null;bedKind=null;renderBar();}
+
+/* toggled loops */
+const loops={};
+function loopOn(name,vol=1){if(loops[name])return;loops[name]=play(name,{loop:true,vol,fadeIn:.3});renderBar();}
+function loopOff(name,fade=.6){if(!loops[name])return;fadeOut(loops[name],fade);delete loops[name];renderBar();}
+function loopToggle(name,vol){loops[name]?loopOff(name):loopOn(name,vol);}
+
+function flash(){const f=document.getElementById('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');if(navigator.vibrate)navigator.vibrate([80,40,160]);}
+
+/* the cues: each one layers real sounds like a film mix */
+const HOWLS=['howl_a','howl_b','howl_c','howl_d'];
+const CUE={
+  howl(){play(pick('h',HOWLS),{vol:1.8});},
+  pack(){play('pack',{vol:2.4});},
+  growl(){play('growl',{vol:1.15});},
+  thunder(){play(pick('t',['thunder_a','thunder_b']),{vol:.5,bass:7});play('boom',{vol:.35,bass:6,when:.04});},
+  horn(){play(pick('hn',['horn_a','horn_b']),{vol:.62,bass:4});play('boom',{vol:.25,bass:5});},
+  creepy(){play('horn_creepy',{vol:1.25,bass:4});},
+  riser(){play('riser_a',{vol:1});play('boom',{when:9.55,vol:.45,bass:6});play('horn_a',{when:9.55,vol:.45});},
+  timp(){play('timp_roll',{vol:2.2,bass:3});},
+  gong(){play('gong',{vol:.7,bass:5});play('boom',{vol:.22,bass:5});},
+  kill(){flash();play(pick('k',['scare_a','scare_b','scare_c','scare_d']),{vol:.62});play('boom',{vol:.42,bass:6});},
+  whisper(){play('whisper',{vol:1.4});},
+  bells(){play('bells',{vol:2.2});},
+  dawn(){play('rooster',{vol:2.4});play('bells',{when:2.2,vol:2});},
+  seer(){play('seer',{vol:1.6});},
+  heal(){play('heal',{vol:1.6});},
+  witch(){play('witch',{vol:1.5});},
+  accuse(){play('accuse',{vol:1.2,bass:4});},
+  nightFalls(){play(pick('t',['thunder_a','thunder_b']),{vol:.5,bass:7});play('boom',{vol:.35,bass:6});play('horn_creepy',{when:1.2,vol:1});play(pick('h',HOWLS),{when:3.5,vol:1.5});},
+  winVillage(){play('boom',{vol:.4,bass:6});play('win_village',{vol:.5,fadeIn:.2});},
+  winWolves(){play('win_wolves',{vol:.85,bass:5});play('pack',{when:1.5,vol:2});play('thunder_a',{when:.3,vol:.4,bass:7});},
+};
+function stopAll(){
+  ['heartbeat','clock','snare_roll'].forEach(n=>loopOff(n,.3));
+  stopBed(.4);active.forEach(h=>fadeOut(h,.3));active.clear();renderBar();
+}
+
+/* =========================  GAME LOGIC  ========================= */
+function suggestWolves(n){return n<=10?2:n<=15?3:4;}
+function deck(){const n=S.players.length,sp={werewolf:S.wolves,seer:S.useSeer?1:0,doctor:S.useDoctor?1:0,witch:S.useWitch?1:0};sp.villager=n-sp.werewolf-sp.seer-sp.doctor-sp.witch;return sp;}
+function buildSteps(){return['wolves',S.useDoctor&&'doctor',S.useSeer&&'seer',S.useWitch&&'witch'].filter(Boolean);}
+const STEP={
+  wolves:{role:'werewolf',name:'Werewolves',cue:()=>{CUE.growl();play(pick('h',['howl_a','howl_b','howl_c','howl_d']),{when:1.2,vol:.8});},
+    wake:'<p>Werewolves...</p><p><b>awaken.</b></p><p>Open your eyes. Look at each other.</p><p>Now... silently... <b>choose your victim.</b></p>',
+    sleep:'<p>Werewolves... close your eyes.</p><p>Go back to sleep.</p>'},
+  doctor:{role:'doctor',get name(){return DN();},cue:()=>CUE.heal(),
+    get wake(){return `<p>${DN()}...</p><p><b>awaken.</b></p><p>Point at one person you want to <b>save</b> tonight.</p>`;},
+    get sleep(){return `<p>${DN()}... close your eyes.</p><p>Go to sleep.</p>`;}},
+  seer:{role:'seer',name:'Seer',cue:()=>CUE.seer(),
+    wake:'<p>Seer...</p><p><b>awaken.</b></p><p>Point at one person...</p><p>and I will show you their <b>true nature.</b></p>',
+    sleep:'<p>Seer... close your eyes.</p><p>Go to sleep.</p>'},
+  witch:{role:'witch',name:'Witch',cue:()=>CUE.witch(),
+    wake:'<p>Witch...</p><p><b>awaken.</b></p><p>This is the one the Werewolves chose. <span class="dir">[point at them]</span></p><p>Will you <b>heal</b>... will you <b>poison</b>... or will you <b>pass?</b></p>',
+    sleep:'<p>Witch... close your eyes.</p><p>Go to sleep.</p>'},
+};
+function roleDead(step){const r=STEP[step].role;const h=S.players.filter(p=>p.role===r);return h.length>0&&h.every(p=>!p.alive);}
+function computeWinner(){
+  const al=alive();if(!S.players.some(p=>p.role==='werewolf'))return null;if(al.some(p=>p.role==='unknown'))return null;
+  const w=al.filter(p=>p.role==='werewolf').length,v=al.length-w;if(w===0)return'village';if(w>=v)return'wolves';return null;
+}
+function markDead(id){const p=S.players.find(p=>p.id===id);if(p)p.alive=false;}
+
+/* timers */
+let dayInt=null,defInt=null,fakeInt=null,cdInt=null,revealT=null;
+function startDayTimer(){if(!S.day||dayInt||S.day.left<=0)return;S.day.running=true;dayInt=setInterval(dayTick,1000);}
+function pauseDayTimer(){if(S.day)S.day.running=false;clearInterval(dayInt);dayInt=null;}
+function dayTick(){
+  const d=S.day;if(!d||!d.running)return;d.left--;
+  if(d.left===60){CUE.timp();d.alert='One minute left!';render();}
+  if(d.left===10)loopOn('clock',1);
+  if(d.left<=0){d.left=0;pauseDayTimer();loopOff('clock');CUE.gong();if(['discuss','accused','spared'].includes(d.stage)){d.stage='timeup';d.accusedId=null;}save();render();return;}
+  save();updateClocks();
+}
+function clearTimers(){pauseDayTimer();clearInterval(defInt);defInt=null;clearInterval(fakeInt);fakeInt=null;clearInterval(cdInt);cdInt=null;clearTimeout(revealT);revealT=null;building=false;['heartbeat','clock','snare_roll'].forEach(n=>loopOff(n,.5));}
+
+/* =========================  ACTIONS  ========================= */
+const ACT={
+  toggleSettings(){showSettings=!showSettings;renderSettings();},
+  fullscreen(){const d=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else if(d.requestFullscreen)d.requestFullscreen().catch(()=>{});},
+  toSetup(){if(!confirm('Restart from the very first step?\n\nSame players. Everyone comes back to life. (You can still press Back to undo this.)'))return;clearTimers();stopAll();S.phase='setup';S.night=null;S.day=null;S.round=0;S.winner=null;S.witchHeal=true;S.witchPoison=true;S.nightLog=[];S.players.forEach(p=>p.alive=true);save();render();toast('🔄 Restarted with the same players');},
+  wolves(d){S.wolves=Math.max(1,Math.min(6,S.wolves+Number(d.delta)));save();renderSetupParts();},
+  randomRoles(){const dk=deck();if(dk.villager<0){alert('Not enough players for this deck.');return;}const pool=[];Object.entries(dk).forEach(([r,c])=>{for(let i=0;i<c;i++)pool.push(r);});for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}S.players.forEach((p,i)=>p.role=pool[i]);save();renderSetupParts();renderSide();},
+  clearRoles(){S.players.forEach(p=>p.role='unknown');save();renderSetupParts();renderSide();},
+  barMore(){barOpen=!barOpen;renderBar();},
+  /* intro */
+  intro(){S.phase='intro';S.introStep=0;save();startBed('night');CUE.thunder();render();},
+  introHit(){S.introStep=1;save();CUE.horn();setTimeout(()=>CUE.howl(),1500);render();},
+  introEnd(){S.introStep=2;save();CUE.riser();setTimeout(()=>{CUE.pack();},10500);render();},
+  introDone(){S.phase='setup';save();render();},
+  rules(){S.phase='rules';save();render();window.scrollTo(0,0);},
+  rulesDone(){S.phase='setup';save();render();},
+  /* game start */
+  startGame(){
+    if(S.players.length<4){alert('Add at least 4 players first.');return;}
+    const dk=deck();if(dk.villager<0){alert('The deck has more special cards than players.');return;}
+    const counts={};S.players.forEach(p=>counts[p.role]=(counts[p.role]||0)+1);const unknown=counts.unknown||0;
+    const mismatch=['werewolf','seer','doctor','witch'].some(r=>(counts[r]||0)!==dk[r]);
+    if(unknown===S.players.length){if(!confirm('No roles are set. The app cannot tell who wins. Start anyway?'))return;}
+    else if(unknown||mismatch){if(!confirm('The roles you set do not match the deck. Start anyway?'))return;}
+    S.players.forEach(p=>p.alive=true);S.witchHeal=true;S.witchPoison=true;S.round=0;S.winner=null;S.nightLog=[];save();ACT.startNight();
+  },
+  startNight(){
+    clearTimers();S.round++;S.phase='night';
+    S.night={idx:-1,steps:buildSteps(),stage:'intro',wolfTarget:null,docTarget:null,seerTarget:null,witchAct:null,witchTarget:null,sel:null,mode:null,fakeLeft:0};
+    S.day=null;save();stopBed(1.5);CUE.nightFalls();setTimeout(()=>{if(S.phase==='night'&&bedKind!=='night')startBed('night');},2500);render();
+  },
+  nextRole(){
+    const n=S.night;n.idx++;n.sel=null;n.mode=null;
+    if(n.idx>=n.steps.length){n.stage='dawn';save();render();return;}
+    const step=n.steps[n.idx];STEP[step].cue();
+    if(roleDead(step)){n.stage='fake';n.fakeLeft=8;save();render();
+      fakeInt=setInterval(()=>{n.fakeLeft--;const el=document.getElementById('fakeLeft');if(el)el.textContent=n.fakeLeft;if(n.fakeLeft<=0){clearInterval(fakeInt);fakeInt=null;n.stage='asleep';save();render();}},1000);
+      return;}
+    n.stage='awake';save();render();
+  },
+  pick(d){
+    if(S.phase==='night'){const n=S.night,st=n.steps[n.idx];if(n.stage!=='awake')return;
+      if(st==='wolves'){const t=S.players.find(p=>p.id===d.id);if(t&&t.role==='werewolf')return;}
+      if(st==='seer'){if(n.seerTarget)return;n.seerTarget=d.id;}
+      if(st==='witch'&&!n.mode)return;n.sel=d.id;save();renderStage();}
+    else if(S.phase==='day'&&S.day.stage==='pointed'){loopOff('heartbeat',.4);S.day.accusedId=d.id;S.day.stage='seconded';S.day.alert='';CUE.accuse();save();render();}
+  },
+  wolvesDone(d){const n=S.night;n.wolfTarget=d.none?null:n.sel;n.stage='asleep';save();render();},
+  doctorDone(d){const n=S.night;n.docTarget=d.none?null:n.sel;n.stage='asleep';save();render();},
+  seerDone(){S.night.stage='asleep';save();render();},
+  witchMode(d){const n=S.night;n.mode=d.mode||null;n.sel=d.mode==='heal'?n.wolfTarget:null;save();renderStage();},
+  witchPass(){S.night.stage='asleep';save();render();},
+  witchDone(){const n=S.night;n.witchAct=n.mode;n.witchTarget=n.sel;if(n.mode==='heal')S.witchHeal=false;else S.witchPoison=false;n.mode=null;n.stage='asleep';save();render();},
+  sunrise(){
+    const n=S.night;
+    const healed=new Set([n.docTarget,n.witchAct==='heal'?n.witchTarget:null].filter(Boolean));
+    const events=[];
+    const saved=[...new Set([n.wolfTarget,n.witchAct==='poison'?n.witchTarget:null].filter(id=>id&&healed.has(id)))];
+    if(S.announceHealed)saved.forEach(id=>events.push({id,how:'healed'}));
+    if(n.wolfTarget&&!healed.has(n.wolfTarget))events.push({id:n.wolfTarget,how:'wolf'});
+    if(n.witchAct==='poison'&&n.witchTarget&&!healed.has(n.witchTarget)&&n.witchTarget!==n.wolfTarget)events.push({id:n.witchTarget,how:'poison'});
+    if(!events.length)events.push({id:null,how:'none'});
+    S.nightLog=(S.nightLog||[]).concat([nightEntry(n)]);
+    S.phase='day';S.day={left:S.dayMinutes*60,running:false,stage:'sunrise',queue:events,shown:[],accusedId:null,defLeft:30,alert:''};
+    save();stopBed(3);CUE.dawn();render();
+  },
+  reveal(){
+    const d=S.day;if(building)return;building=true;d.stage='building';save();render();
+    const first=d.shown.length===0;
+    if(first){CUE.riser();loopOn('heartbeat',.9);}else{CUE.timp();}
+    revealT=setTimeout(()=>{revealT=null;
+      building=false;loopOff('heartbeat',.4);
+      const ev=d.queue.shift();d.shown.push(ev);
+      if(ev.how==='wolf'||ev.how==='poison'){markDead(ev.id);CUE.kill();}
+      else if(ev.how==='healed'){CUE.heal();setTimeout(()=>play('horn_b',{vol:.5}),300);}
+      else CUE.heal();
+      d.stage='revealed';save();render();
+      setTimeout(()=>{if(S.phase==='day'&&S.day&&S.day.stage==='revealed'&&!S.day.queue.length&&!bedKind)startBed('day');},3500);
+    },first?9550:3000);
+  },
+  startDay(){
+    const w=computeWinner();if(w){ACT.ending(w);return;}
+    const d=S.day;d.stage='discuss';d.alert='';save();if(bedKind!=='day')startBed('day');startDayTimer();render();
+  },
+  dayTimer(){if(!S.day)return;if(S.day.running)pauseDayTimer();else startDayTimer();save();renderStage();},
+  addMinute(){if(!S.day)return;S.day.left+=60;if(S.day.stage==='timeup')S.day.stage='discuss';if(S.day.left>10)loopOff('clock');save();renderStage();},
+  callVote(){const d=S.day;if(!d)return;pauseDayTimer();loopOff('clock',.2);loopOff('heartbeat',.3);d.stage='pointUp';d.accusedId=null;d.alert='';if(bedKind!=='vote')startBed('vote');play('timp_roll',{bass:4});loopOn('snare_roll',.55);save();render();},
+  point(){const d=S.day;if(!d||d.stage!=='pointUp')return;d.stage='countdown';d.count=3;save();render();
+    const hit=()=>{play('boom',{vol:.55,bass:6});};hit();
+    cdInt=setInterval(()=>{d.count--;
+      if(d.count>0){hit();renderStage();return;}
+      clearInterval(cdInt);cdInt=null;loopOff('snare_roll',.1);CUE.horn();flash();loopOn('heartbeat',.8);d.stage='pointed';save();render();},1000);},
+  tie(){loopOff('heartbeat',.4);S.day.stage='tie';save();render();},
+  noSecond(){S.day.stage='discuss';S.day.accusedId=null;save();render();},
+  seconded(){S.day.stage='seconded';CUE.horn();save();render();},
+  startDefense(){
+    const d=S.day;d.stage='defense';d.defLeft=30;pauseDayTimer();loopOff('clock',.2);loopOn('clock',1);save();render();
+    defInt=setInterval(()=>{d.defLeft--;if(d.defLeft===10)loopOn('heartbeat',1);
+      if(d.defLeft<=0){clearInterval(defInt);defInt=null;loopOff('clock',.2);loopOff('heartbeat',.4);CUE.gong();d.stage='vote-ready';save();render();return;}
+      updateClocks();},1000);
+  },
+  endDefense(){clearInterval(defInt);defInt=null;loopOff('clock',.2);loopOff('heartbeat',.4);CUE.gong();S.day.stage='vote-ready';save();render();},
+  vote(){S.day.stage='voting';if(bedKind!=='vote')startBed('vote');play('timp_roll',{bass:4});loopOn('snare_roll',.9);save();render();},
+  voteKill(){const d=S.day;loopOff('snare_roll',.15);stopBed(.4);markDead(d.accusedId);CUE.kill();d.stage='killed';save();render();},
+  voteSpare(){const d=S.day;loopOff('snare_roll',.3);CUE.heal();d.stage='spared';save();startBed('day');render();},
+  afterSpare(){const d=S.day;d.accusedId=null;if(bedKind!=='day')startBed('day');if(d.left<=0){d.stage='timeup';save();render();return;}d.stage='discuss';save();startDayTimer();render();},
+  afterKill(){const w=computeWinner();if(w){ACT.ending(w);return;}ACT.startNight();},
+  ending(w){clearTimers();stopBed(1);S.phase='over';S.winner=w;save();
+    setTimeout(()=>{if(S.phase!=='over')return;w==='wolves'?CUE.winWolves():CUE.winVillage();},300);render();},
+  endVillage(){if(confirm('End the game: Villagers win?'))ACT.ending('village');},
+  endWolves(){if(confirm('End the game: Werewolves win?'))ACT.ending('wolves');},
+  newGame(){S.nightLog=[];S.players.forEach(p=>{p.role='unknown';p.alive=true;});S.phase='setup';S.night=null;S.day=null;S.winner=null;stopAll();save();render();},
+  toggleAlive(d){const p=S.players.find(p=>p.id===d.id);if(!p)return;if(!confirm(p.alive?`Mark ${p.name} as dead? (fixing a mistake, no sound)`:`Bring ${p.name} back to life? (fixing a mistake)`))return;p.alive=!p.alive;save();render();},
+  undo(){
+    if(!HIST.length){toast('Nothing to go back to');return;}
+    clearTimers();
+    const keep={};['master','musicVol','sfxVol','hideRoles','announceHealed','dayMinutes'].forEach(k=>keep[k]=S[k]);
+    S=Object.assign(JSON.parse(HIST.pop()),keep);const d=S.day,wasRunning=!!(d&&d.running);
+    if(d){d.running=false;if(d.stage==='building')d.stage='sunrise';if(d.stage==='defense')d.stage='seconded';if(d.stage==='countdown')d.stage='pointUp';}
+    if(S.night&&S.night.stage==='fake')S.night.stage='asleep';
+    const want=S.phase==='night'||S.phase==='intro'?'night':S.phase==='day'&&d&&['discuss','spared','timeup','revealed'].includes(d.stage)?'day':S.phase==='day'&&d&&['pointUp','countdown','pointed','tie','seconded','defense','vote-ready','voting'].includes(d.stage)?'vote':null;
+    if(want!==bedKind){if(want)startBed(want);else stopBed(1.5);}
+    if(S.phase==='day'&&d&&d.stage==='pointUp')loopOn('snare_roll',.55);
+    if(S.phase==='day'&&d&&d.stage==='voting')loopOn('snare_roll',.9);
+    if(S.phase==='day'&&d&&d.stage==='pointed')loopOn('heartbeat',.8);
+    if(wasRunning&&d.stage==='discuss')startDayTimer();
+    save();render();updateUndo();toast('↶ Went back one step');
+  },
+  docName(d){S.docName=d.name==='Savior'?'Savior':'Doctor';save();renderSetupParts();renderSide();},
+  /* soundboard */
+  sHowl(){CUE.howl();},sPack(){CUE.pack();},sGrowl(){CUE.growl();},sThunder(){CUE.thunder();},sHorn(){CUE.horn();},sCreepy(){CUE.creepy();},
+  sRiser(){CUE.riser();},sTimp(){CUE.timp();},sDrum(){loops.snare_roll?(loopOff('snare_roll',.15),play('boom',{bass:8}),play('horn_a',{vol:.7})):loopOn('snare_roll',.9);},
+  sGong(){CUE.gong();},sKill(){CUE.kill();},sHeart(){loopToggle('heartbeat',.9);},sClock(){loopToggle('clock',1);},sWhisper(){CUE.whisper();},
+  sBells(){CUE.bells();},sMusic(){startBed(bedKind==='night'?'day':bedKind==='day'?'vote':bedKind==='vote'?null:'night');},sStop(){stopAll();},
+};
+const KEYS={z:'undo',h:'sHowl',p:'sPack',g:'sGrowl',t:'sThunder',o:'sHorn',c:'sCreepy',r:'sRiser',d:'sDrum',y:'sTimp',n:'sGong',k:'sKill',b:'sHeart',x:'sClock',w:'sWhisper',l:'sBells',m:'sMusic',escape:'sStop'};
+
+/* =========================  RENDER  ========================= */
+const HIST=[];
+const NO_UNDO=new Set(['undo','toggleSettings','fullscreen','barMore','dayTimer']);
+function updateUndo(){const b=document.getElementById('undoBtn');if(b)b.disabled=!HIST.length;}
+let toastT=null;
+function toast(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true;},1800);}
+function render(){
+  document.body.className=S.phase==='night'||S.phase==='intro'?'':S.phase==='day'?'day':S.phase==='over'?'over':'';
+  const chip=document.getElementById('phaseChip');
+  chip.className='chip '+(S.phase==='night'||S.phase==='intro'?'night':S.phase==='day'?'day':S.phase==='over'?'over':'');
+  chip.textContent=S.phase==='setup'?'Setup':S.phase==='rules'?'📜 Rules':S.phase==='intro'?'Intro':S.phase==='night'?`🌙 Night ${S.round}`:S.phase==='day'?`☀️ Day ${S.round}`:'Game over';
+  renderStage();renderSide();renderBar();
+}
+const script=(html)=>`<div class="script"><span class="lbl">🎙 Read aloud</span>${html}</div>`;
+function tiles(list,sel,blocked){return `<div class="tiles">${list.map(p=>blocked&&blocked(p)?`<button class="tile blocked" disabled title="A Werewolf cannot be the Werewolves' victim">🐺 ${esc(p.name)}</button>`:`<button class="tile ${p.id===sel?'sel':''}" data-act="pick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>`;}
+function renderStage(){
+  const el=document.getElementById('stage');
+  if(S.phase==='setup'){if(!document.getElementById('names'))el.innerHTML=setupHTML();renderSetupParts();return;}
+  el.innerHTML=S.phase==='rules'?rulesHTML():S.phase==='intro'?introHTML():S.phase==='night'?nightHTML():S.phase==='day'?dayHTML():overHTML();
+}
+function setupHTML(){
+  return `
+  <div class="panel center"><div class="row" style="justify-content:center">
+    <button class="big" data-act="rules">📜 House rules</button>
+    <button class="big" data-act="intro">🎙 Play the intro</button>
+    <button class="big moon" data-act="startGame">🌙 Start the first Night</button></div>
+    <p class="muted small">Fill in steps 1 to 3 below first. Then explain the house rules, play the intro, and start the first Night.</p></div>
+  <div class="panel"><h2 class="serif">1. Who is playing?</h2>
+    <p class="muted small">One name per line. Leave yourself out, you are the Moderator.</p>
+    <textarea id="names" data-input="names" rows="8" placeholder="Type one name per line" autocapitalize="words" autocorrect="off">${esc(S.names)}</textarea>
+    <div class="muted small" id="pcount"></div></div>
+  <div class="panel"><h2 class="serif">2. Build the deck</h2><div id="deck"></div></div>
+  <div class="panel"><h2 class="serif">3. Who got which card?</h2>
+    <p class="muted small">After everyone peeks and hands their card back to you, set each person's role. Keep this screen away from the players.</p>
+    <div id="roles"></div></div>
+  <div class="panel"><h2 class="serif">4. Day rules</h2>
+    <div class="row">Day time limit <input type="number" min="1" max="30" data-input="dayMinutes" value="${S.dayMinutes}"> minutes</div>
+    <label class="row" style="margin-top:10px"><input type="checkbox" data-input="announceHealed" ${S.announceHealed?'checked':''}> Announce who was healed at sunrise (your Moderator card says to)</label>
+    <p class="muted small">The Day timer pauses during the 30 second defense and the vote.</p></div>`;
+}
+function renderSetupParts(){
+  const pc=document.getElementById('pcount');if(!pc)return;
+  const n=S.players.length,dk=deck();pc.textContent=`${n} player${n===1?'':'s'}`;
+  document.getElementById('deck').innerHTML=`
+    <div class="row">Werewolves <button data-act="wolves" data-delta="-1">−</button><b style="font-size:22px">${S.wolves}</b><button data-act="wolves" data-delta="1">+</button>
+      <span class="muted small">Suggested for ${n} players: ${suggestWolves(n)}</span></div>
+    <div class="row" style="margin-top:10px">
+      <label><input type="checkbox" data-input="useSeer" ${S.useSeer?'checked':''}> Seer</label>
+      <label><input type="checkbox" data-input="useDoctor" ${S.useDoctor?'checked':''}> ${DN()}</label>
+      <label><input type="checkbox" data-input="useWitch" ${S.useWitch?'checked':''}> Witch (optional)</label></div>
+    ${S.useDoctor?`<div class="row" style="margin-top:10px"><span>Call the Doctor card:</span>
+      <button class="${S.docName!=='Savior'?'primary':''}" data-act="docName" data-name="Doctor">⛑️ Doctor</button>
+      <button class="${S.docName==='Savior'?'primary':''}" data-act="docName" data-name="Savior">🛡️ Savior</button>
+      <span class="muted small">Same powers. Use Savior when real doctors are playing, so nobody opens their eyes by mistake.</span></div>`:''}
+    <p style="margin:12px 0 4px"><b>Pull these cards from the box:</b></p>
+    <ul class="deck"><li>🐺 ${dk.werewolf} Werewolf</li>${dk.seer?'<li>🔮 1 Seer</li>':''}${dk.doctor?`<li>⛑️ 1 Doctor card${S.docName==='Savior'?' (you will call it <b>Savior</b>)':''}</li>`:''}${dk.witch?'<li>🧪 1 Witch</li>':''}
+      <li>🧑‍🌾 ${Math.max(0,dk.villager)} Villager</li><li class="muted">= ${n} cards, plus the Moderator card for you</li></ul>
+    ${dk.villager<0?'<p class="warn">Not enough players for these cards.</p>':''}`;
+  const opts=['unknown','villager','werewolf',S.useSeer&&'seer',S.useDoctor&&'doctor',S.useWitch&&'witch'].filter(Boolean);
+  const counts={};S.players.forEach(p=>counts[p.role]=(counts[p.role]||0)+1);
+  const chk=['werewolf','seer','doctor','witch','villager'].filter(r=>dk[r]>0||counts[r]).map(r=>{const ok=(counts[r]||0)===dk[r];return `<span class="${ok?'':'warn'}">${ROLES[r].icon} ${counts[r]||0}/${Math.max(0,dk[r])}</span>`;}).join(' &nbsp; ');
+  document.getElementById('roles').innerHTML=n?`
+    <table>${S.players.map(p=>`<tr><td>${esc(p.name)}</td><td style="width:170px"><select data-input="role" data-id="${p.id}">${opts.map(r=>`<option value="${r}" ${p.role===r?'selected':''}>${ROLES[r].icon} ${ROLES[r].label}</option>`).join('')}</select></td></tr>`).join('')}</table>
+    <p class="small">Set so far: ${chk}${counts.unknown?` &nbsp; <span class="muted">❔ ${counts.unknown} not set</span>`:''}</p>
+    <div class="row"><button data-act="randomRoles">🎲 Random roles (practice only)</button><button data-act="clearRoles">Clear roles</button></div>`
+    :'<p class="muted">Add names above first.</p>';
+}
+function rulesHTML(){
+  const sec=(icon,title,items)=>`<div class="rsec"><h3>${icon} ${title}</h3><ul>${items.filter(Boolean).map(i=>`<li>${i}</li>`).join('')}</ul></div>`;
+  return `<div class="rules"><span class="lbl">📜 House rules <span class="muted">(explain in your own words)</span></span>
+  ${sec('🎯','How to win',[
+    'The <b>Villagers</b> win when <b>every Werewolf is dead.</b>',
+    'The <b>Werewolves</b> win when there are <b>as many Werewolves as Villagers.</b>'])}
+  ${sec('🃏','Your card',[
+    'Look at your card, then keep it <b>secret.</b>',
+    'Never show it to anyone until the game is over. No swapping, no peeking at other cards.'])}
+  ${sec('🌙','At night',[
+    'When I say <b>"close your eyes"</b>, everyone closes their eyes and keeps them closed.',
+    '<b>No talking at night.</b> Not a word, not a whisper, not a laugh.',
+    'Only open your eyes when I call <b>your</b> role.',
+    'Even when your eyes are open, <b>you still cannot talk.</b> Point only.',
+    'Everyone <b>slaps their knees</b> during the night, so nobody can hear who is moving.',
+    '<b>No peeking.</b> If you peek, the game is ruined for everyone.'])}
+  ${sec('🎭','The roles',[
+    '🐺 <b>Werewolves</b> wake up together and choose one person to kill each night.',
+    S.useDoctor&&`${DI()} The <b>${DN()}</b> chooses one person to save each night.`,
+    S.useSeer&&'🔮 The <b>Seer</b> points at one person, and I show if they are a Werewolf.',
+    S.useWitch&&'🧪 The <b>Witch</b> has one potion to save and one potion to kill. Each can be used only once in the whole game.',
+    '🧑‍🌾 <b>Villagers</b> sleep all night. In the day, they find the Werewolves.'])}
+  ${sec('☀️','During the day',[
+    'When I say <b>"the Village awakens"</b>, everyone opens their eyes.',
+    'I will announce who died in the night.',
+    '<b>If you are dead, you are out.</b> No talking, no hints, no faces, no showing your card. Just watch.',
+    `Everyone still alive has <b>${S.dayMinutes} minutes</b> to talk and find the Werewolves.`,
+    'You may say you are <b>any role</b>, true or a lie. But never show your card.'])}
+  ${sec('👉','How we vote',[
+    'When I say <b>"fingers up"</b>, everyone points one finger up.',
+    'On <b>"3, 2, 1, POINT!"</b>, everyone points at the person they think is a Werewolf, all at the same time.',
+    'The person with the <b>most fingers</b> gets <b>30 seconds</b> to defend themselves.',
+    'Then the <b>final vote</b>: point at them to <b>kill</b>, or point at the <b>floor</b> to spare them.',
+    'If it is a <b>tie</b>, we point again.'])}
+  ${sec('🎄','Have fun',[
+    'Phones down during the game.',
+    'Do not get angry. It is only a game. <b>No hard feelings after!</b>',
+    'My word as Moderator is final.'])}
+  </div>
+  <div class="panel center"><div class="row" style="justify-content:center">
+    <button class="big" data-act="rulesDone">↩ Back to setup</button>
+    <button class="big" data-act="intro">🎙 Play the intro</button>
+    <button class="big moon" data-act="startGame">🌙 Start the first Night</button></div></div>`;
+}
+function introHTML(){
+  const st=S.introStep||0;
+  let h=script(`<p>Welcome... to the Village.</p><p>It is Christmas night. The snow is falling... and everyone is home.</p><p>But tonight... <b>${S.wolves} of you</b> are not who you seem.</p><p>They smile at you. They eat with you. They laugh at your jokes.</p>`);
+  if(st===0)return h+`<div class="center"><button class="big primary" data-act="introHit">💥 Next</button></div>`;
+  h+=script(`<p>And when the Night comes...</p><p><b>they hunt.</b></p><p>Villagers... find them before it is too late.</p>`);
+  if(st===1)return h+`<div class="center"><button class="big primary" data-act="introEnd">🥁 Build up to the start</button><p class="muted small">The build lasts about 10 seconds. Read the last line slowly over it.</p></div>`;
+  h+=script(`<p><b>Let the game... BEGIN.</b> <span class="dir">[say it right as the hit lands]</span></p>`);
+  return h+`<div class="center"><button class="big" data-act="introDone">Done, back to setup</button> <button class="big moon" data-act="startGame">🌙 Start the first Night</button></div>`;
+}
+function stepChips(){const n=S.night;return `<div class="steps">${n.steps.map((s,i)=>`<span class="${i===n.idx?'now':i<n.idx||n.stage==='dawn'?'done':''}">${STEP[s].name}</span>`).join('')}<span class="${n.stage==='dawn'?'now':''}">Dawn</span></div>`;}
+function nightHTML(){
+  const n=S.night,al=alive();
+  const nextName=()=>{const s=n.steps[n.idx+1];return s?STEP[s].name:null;};
+  const nextBtn=()=>{const nn=nextName();return nn?`<button class="big moon wide" data-act="nextRole">Wake the ${nn} →</button>`:`<button class="big moon wide" data-act="nextRole">Everyone is asleep →</button>`;};
+  let h='';
+  if(n.stage==='intro'){
+    return script(`<p>The Night is upon us...</p><p>and the Village <b>goes to sleep.</b></p><p>Everyone... close your eyes.</p><p>And slap your knees. <span class="dir">[keep slapping so no one hears a thing]</span></p>`)+`<div class="panel"><h2 class="serif">🌙 Night ${S.round}</h2>${stepChips()}${nextBtn()}</div>`;
+  }
+  if(n.stage==='dawn'){
+    return script(`<p class="dir">[Wait a few seconds in silence. Let the music breathe.]</p>`)+`<div class="panel"><h2 class="serif">🌙 Night ${S.round}</h2>${stepChips()}
+      <div class="private"><b>🔒 Only for you:</b>${notesList(n)}</div>
+      <button class="big sun wide" data-act="sunrise">☀️ Sunrise</button></div>`;
+  }
+  const step=n.steps[n.idx],R=STEP[step];
+  if(n.stage==='fake'){
+    return script(R.wake)+`<div class="panel"><h2 class="serif">🌙 Night ${S.round}</h2>${stepChips()}<div class="private">The ${R.name} ${R.role==='werewolf'?'are':'is'} <b>dead</b>. Read the line anyway and wait, so nobody can tell. <b id="fakeLeft">${n.fakeLeft}</b> seconds...</div></div>`;
+  }
+  if(n.stage==='asleep'){
+    return script(R.sleep)+`<div class="panel"><h2 class="serif">🌙 Night ${S.round}</h2>${stepChips()}${nextBtn()}</div>`;
+  }
+  // awake
+  h=script(R.wake)+`<div class="panel"><h2 class="serif">🌙 Night ${S.round}</h2>${stepChips()}`;
+  const holders=S.players.filter(p=>p.role===R.role);
+  if(holders.length)h+=`<div class="private small">${R.name}: ${holders.map(p=>esc(p.name)+(p.alive?'':' (dead)')).join(', ')}</div>`;
+  if(step==='wolves'){
+    h+=`<p>Tap who the Werewolves point at.</p>${tiles(al,n.sel,p=>p.role==='werewolf')}<div class="row"><button class="big danger" data-act="wolvesDone" ${n.sel?'':'disabled'}>Confirm: ${esc(n.sel?pName(n.sel):'...')}</button><button data-act="wolvesDone" data-none="1">They chose nobody</button></div>`;
+  }else if(step==='doctor'){
+    h+=`<p>Tap who the ${DN()} points at.</p>${tiles(al,n.sel)}<div class="row"><button class="big good" data-act="doctorDone" ${n.sel?'':'disabled'}>Confirm save: ${esc(n.sel?pName(n.sel):'...')}</button><button data-act="doctorDone" data-none="1">Nobody</button></div>`;
+  }else if(step==='seer'){
+    if(!n.seerTarget)h+=`<p>Tap who the Seer points at.</p>${tiles(al,null)}`;
+    else{const p=S.players.find(p=>p.id===n.seerTarget),role=p?p.role:'unknown';
+      h+=role==='unknown'?`<div class="result"><span class="sub">${esc(p.name)}</span>Role not set. Check their card.</div>`
+        :role==='werewolf'?`<div class="result wolf">👍 THUMBS UP<span class="sub">${esc(p.name)} is a WEREWOLF</span></div>`
+        :`<div class="result vill">👎 THUMBS DOWN<span class="sub">${esc(p.name)} is a Villager</span></div>`;
+      h+=`<p class="muted small">Show the Seer your thumb silently. No sound plays here, so nobody can guess.</p><button class="big moon" data-act="seerDone">Done →</button>`;}
+  }else if(step==='witch'){
+    h+=`<div class="private">Werewolves' victim: <b>${esc(pName(n.wolfTarget))}</b><br>Heal potion: <b>${S.witchHeal?'available':'used'}</b> · Poison: <b>${S.witchPoison?'available':'used'}</b></div>`;
+    if(!n.mode)h+=`<div class="row"><button class="big good" data-act="witchMode" data-mode="heal" ${S.witchHeal?'':'disabled'}>💚 Heal</button><button class="big danger" data-act="witchMode" data-mode="poison" ${S.witchPoison?'':'disabled'}>☠️ Poison</button><button class="big" data-act="witchPass">Pass</button></div>`;
+    else h+=`<p>Tap who the Witch wants to ${n.mode}.</p>${tiles(al,n.sel)}<div class="row"><button class="big ${n.mode==='heal'?'good':'danger'}" data-act="witchDone" ${n.sel?'':'disabled'}>Confirm ${n.mode}: ${esc(n.sel?pName(n.sel):'...')}</button><button data-act="witchMode">Back</button></div>`;
+  }
+  return h+'</div>';
+}
+const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+function revealScript(ev){
+  if(ev.how==='wolf')return script(`<p>The Werewolves... have killed...</p><p style="font-size:1.4em">${N(ev.id)}.</p>`);
+  if(ev.how==='poison')return script(`<p>And that is not all...</p><p>${N(ev.id)}... was <b>poisoned</b> in the night.</p>`);
+  if(ev.how==='healed')return script(`<p>The Werewolves attacked ${N(ev.id)}...</p><p>but ${N(ev.id)} was <b>HEALED!</b></p><p>${N(ev.id)} lives!</p>`);
+  return script(`<p>But by some miracle...</p><p><b>nobody died</b> last night.</p>`);
+}
+function nightEntry(n){return{round:S.round,wolf:n.wolfTarget,doc:n.docTarget,seer:n.seerTarget,witchAct:n.witchAct,witchTarget:n.witchTarget,steps:n.steps.slice()};}
+function notesList(e){
+  if(!e.round)e=nightEntry(e);
+  const nm=id=>id?`<b>${esc(pName(id))}</b>`:'<b>nobody</b>';
+  const healedBy=id=>id&&e.doc===id?` <span class="good">(saved by the ${DN()})</span>`:id&&e.witchAct==='heal'&&e.witchTarget===id?' <span class="good">(saved by the Witch)</span>':'';
+  const dead=[e.wolf&&!healedBy(e.wolf)&&e.wolf,e.witchAct==='poison'&&e.witchTarget&&!healedBy(e.witchTarget)&&e.witchTarget].filter(Boolean);
+  const pl=id=>S.players.find(p=>p.id===id);
+  let h='<ul class="notes">';
+  h+=`<li>🐺 Werewolves attacked: ${nm(e.wolf)}${healedBy(e.wolf)}</li>`;
+  if(e.steps.includes('doctor'))h+=`<li>${DI()} ${DN()} protected: ${nm(e.doc)}</li>`;
+  if(e.steps.includes('seer'))h+=`<li>🔮 Seer checked: ${nm(e.seer)}${e.seer?(pl(e.seer)&&pl(e.seer).role==='werewolf'?' = <b class="warn">🐺 WEREWOLF</b>':pl(e.seer)&&pl(e.seer).role==='unknown'?' (role not set)':' = not a werewolf'):''}</li>`;
+  if(e.steps.includes('witch'))h+=`<li>🧪 Witch: ${e.witchAct==='heal'?'healed '+nm(e.witchTarget):e.witchAct==='poison'?'poisoned '+nm(e.witchTarget):'did nothing'}</li>`;
+  h+=`<li>☠️ Died: ${dead.length?[...new Set(dead)].map(nm).join(', '):'<b>nobody</b>'}</li></ul>`;
+  return h;
+}
+function notesPanel(){
+  const log=S.nightLog||[];if(!log.length)return'';
+  const last=log[log.length-1],older=log.slice(0,-1).reverse();
+  return `<details class="panel notesbox" id="nightNotes" ${S.notesOpen?'open':''}><summary>🔒 What happened in Night ${last.round} <span class="muted small">(only for you, tap to hide)</span></summary>${notesList(last)}
+    ${older.length?older.map(e=>`<details class="older"><summary>Night ${e.round}</summary>${notesList(e)}</details>`).join(''):''}</details>`;
+}
+function bigName(ev){if(!ev||!ev.id)return `<div class="bigname saved">Nobody died</div>`;return `<div class="bigname ${ev.how==='healed'?'saved':'dead'}">${ev.how==='healed'?'💚':'☠️'} ${esc(pName(ev.id))}</div>`;}
+function dayHTML(){
+  const d=S.day,al=alive();
+  const NB=notesPanel();
+  if(d.stage==='sunrise')return script(`<p>The sun rises...</p><p>and the Village <b>awakens.</b></p><p>Everyone... open your eyes.</p>`)+`<div class="panel center"><button class="big primary wide" data-act="reveal">🥁 Reveal what happened</button><p class="muted small">This starts a 10 second build. Read the next line slowly while it plays.</p></div>`+NB;
+  if(d.stage==='building'){const first=d.shown.length===0;
+    return script(first?`<p>Last night...</p><p>the Werewolves... came <b>hunting.</b></p><p class="dir">[read slowly, let the sound build]</p>`:`<p>But wait...</p>`)+`<div class="panel"><div class="building">...</div></div>`+NB;}
+  if(d.stage==='revealed'){const ev=d.shown[d.shown.length-1];
+    const more=d.queue.length>0,w=!more&&computeWinner();
+    return revealScript(ev)+`<div class="panel">${bigName(ev)}${(ev.how==='wolf'||ev.how==='poison')?'<p class="muted small center">Dead players may not speak or show their card until the game ends.</p>':''}
+      ${more?`<button class="big primary wide" data-act="reveal">🥁 There is more...</button>`:w?`<button class="big danger wide" data-act="startDay">🏁 Reveal the ending</button>`:`<button class="big sun wide" data-act="startDay">☀️ Start the Day (${S.dayMinutes} min)</button>`}</div>`+NB;}
+  let h='';
+  const acc=d.accusedId?N(d.accusedId):'';
+  if(d.stage==='discuss')h+=script(`<p>Villagers... you have <b>${S.dayMinutes} minutes.</b></p><p>Find the Werewolves.</p><p class="dir">[Let them talk. When the talking is done, or time runs out, tap Time to vote.]</p>`);
+  else if(d.stage==='pointUp')h+=script(`<p>The talking... is <b>over.</b></p><p>Everyone... raise your hand.</p><p>Point one finger <b>UP</b>... to the sky.</p><p class="dir">[wait until every finger is up]</p><p>On my count... point at the one you believe... is the <b>Werewolf.</b></p>`);
+  else if(d.stage==='countdown')h+=script(`<p style="font-size:1.4em;text-align:center"><b>${d.count}...</b></p><p class="dir" style="text-align:center">[say the numbers with the booms]</p>`);
+  else if(d.stage==='pointed')h+=script(`<p><b>POINT!</b></p><p>Keep your fingers there. <b>Nobody move.</b></p><p class="dir">[Count the fingers. Tap the player with the MOST fingers pointing at them.]</p>`);
+  else if(d.stage==='tie')h+=script(`<p>It is a <b>tie!</b></p><p>The Village cannot decide...</p><p>Everyone... fingers UP again. We point <b>one more time.</b></p>`);
+  else if(d.stage==='accused')h+=script(`<p>${acc} has been accused of being a <b>Werewolf!</b></p><p>Does anyone <b>second</b> this accusation?</p>`);
+  else if(d.stage==='seconded')h+=script(`<p>The Village has pointed at... <b>${acc}!</b></p><p>${acc}... you have <b>30 seconds</b> to defend yourself.</p><p>You may claim <b>any</b> role you want...</p><p>but you may <b>NOT</b> show your card.</p><p>Then everyone will point <b>one last time</b>... to decide if you live... or die.</p><p class="dir">[tap Start when they begin speaking]</p>`);
+  else if(d.stage==='defense')h+=script(`<p class="dir">[Let ${esc(pName(d.accusedId))} speak. Stay silent.]</p><p class="dir">[They may claim any role, true or a lie. No showing cards. Keep a blank face: never confirm or deny.]</p>`);
+  else if(d.stage==='vote-ready')h+=script(`<p>Time is up.</p><p>Everyone... fingers <b>UP.</b></p><p>This is the <b>final</b> vote.</p>`);
+  else if(d.stage==='voting')h+=script(`<p>If you want ${acc}... <b>DEAD</b>... point at them.</p><p>If you want them to live... point at the <b>floor.</b></p><p>Three... two... one... <b>POINT!</b></p><p class="dir">[count while the drums roll: more than half pointing at them = KILL]</p>`);
+  else if(d.stage==='killed')h+=script(`<p>The Village has spoken.</p><p>${acc}... is <b>DEAD.</b></p><p class="dir">[They may not speak or show their card.]</p>`);
+  else if(d.stage==='spared')h+=script(`<p>${acc} is spared...</p><p><b>for now.</b></p>`);
+  else if(d.stage==='timeup')h+=script(`<p><b>Time is up!</b></p><p>The talking is over.</p><p>Now... we <b>vote.</b></p>`);
+  if(d.shown&&d.shown.some(e=>e.id))h+=`<div class="panel small">${d.shown.filter(e=>e.id).map(e=>`<span style="margin-right:14px">${e.how==='healed'?'💚':'☠️'} ${esc(pName(e.id))}</span>`).join('')}</div>`;
+  if(['discuss','spared','timeup'].includes(d.stage))h+=`<div class="panel"><div class="clock ${d.left<=60?'warn':''}" id="dayClock">${mmss(d.left)}</div>${d.alert?`<p class="center warn"><b>${esc(d.alert)}</b></p>`:''}
+    <div class="row" style="justify-content:center"><button data-act="dayTimer">${d.running?'⏸ Pause':'▶️ Start'}</button><button data-act="addMinute">+1 minute</button></div></div>`;
+  h+='<div class="panel">';
+  if(d.stage==='discuss')h+=`<button class="big primary wide" data-act="callVote">✋ Time to vote</button>`;
+  else if(d.stage==='pointUp')h+=`<button class="big danger wide" data-act="point">👉 3... 2... 1... POINT!</button><p class="muted small center">Tap as you start saying "Three". A boom plays on each number, then a horn on POINT.</p>`;
+  else if(d.stage==='countdown')h+=`<div class="countdown">${d.count}</div>`;
+  else if(d.stage==='pointed')h+=`<h3>Who has the most fingers?</h3>${tiles(al,null)}<div class="row" style="margin-top:10px"><button class="big" data-act="tie">🤝 It is a tie</button></div>`;
+  else if(d.stage==='tie')h+=`<div class="row"><button class="big danger" data-act="callVote">👉 Point again</button><button class="big moon" data-act="startNight">🌙 No one dies, night falls</button></div>`;
+  else if(d.stage==='accused')h+=`<div class="row"><button class="big primary" data-act="seconded">✋ Yes, seconded</button><button class="big" data-act="noSecond">No second</button></div>`;
+  else if(d.stage==='seconded')h+=`<button class="big primary wide" data-act="startDefense">⏱ Start 30 seconds</button>`;
+  else if(d.stage==='defense')h+=`<div class="clock ${d.defLeft<=10?'warn':''}" id="defClock">${d.defLeft}</div><div class="center"><button data-act="endDefense">End early</button></div>`;
+  else if(d.stage==='vote-ready')h+=`<button class="big primary wide" data-act="vote">🥁 Final vote (drums)</button>`;
+  else if(d.stage==='voting')h+=`<div class="row"><button class="big danger" data-act="voteKill">☠️ Most point at them: KILL</button><button class="big" data-act="voteSpare">Most point at the floor: spare</button></div>`;
+  else if(d.stage==='killed'){const w=computeWinner();h+=w?`<button class="big danger wide" data-act="afterKill">🏁 Reveal the ending</button>`:`<button class="big moon wide" data-act="afterKill">🌙 Night falls</button>`;}
+  else if(d.stage==='spared')h+=`<button class="big wide" data-act="afterSpare">Back to the discussion</button>`;
+  else if(d.stage==='timeup')h+=`<button class="big primary wide" data-act="callVote">✋ Time to vote</button><div class="row" style="margin-top:10px"><button class="moon" data-act="startNight">🌙 Skip the vote, night falls</button></div>`;
+  h+='</div>';
+  if(['discuss','accused','spared'].includes(d.stage))h+=`<div class="panel row"><span class="muted small">Day over early?</span><button class="moon" data-act="startNight">🌙 Night falls</button></div>`;
+  return h+NB;
+}
+function overHTML(){
+  const w=S.winner==='wolves';
+  return script(w?`<p>The Werewolves... have taken over the Village.</p><p style="font-size:1.3em"><b>THE WEREWOLVES WIN!</b></p><p>Everyone... reveal your cards.</p>`:`<p>The last Werewolf... is dead.</p><p>The Village is <b>saved!</b></p><p style="font-size:1.3em"><b>THE VILLAGERS WIN!</b></p><p>Everyone... reveal your cards.</p>`)+
+  `<div class="panel"><div class="banner" style="color:${w?'#ff8f9c':'#9fe3b9'}">${w?'🐺 WEREWOLVES WIN':'🧑‍🌾 VILLAGERS WIN'}</div>
+    <h3>Everyone's card</h3><ul class="deck">${S.players.map(p=>`<li>${ROLES[p.role].icon} <b>${esc(p.name)}</b>: ${ROLES[p.role].label} ${p.alive?'':'<span class="muted">(dead)</span>'}</li>`).join('')}</ul>
+    <div class="row" style="margin-top:14px"><button class="big primary" data-act="newGame">🔁 New game, same players</button></div></div>`;
+}
+function renderSide(){
+  const el=document.getElementById('side'),n=S.players.length,al=alive().length;
+  const known=n&&!S.players.some(p=>p.role==='unknown');const wa=alive().filter(p=>p.role==='werewolf').length;
+  const inGame=S.phase==='night'||S.phase==='day';
+  const mobile=window.innerWidth<900;
+  const list=`<ul>${S.players.map(p=>`<li class="${p.alive?'':'dead'}"><span class="nm">${p.alive?'':'☠️ '}${esc(p.name)}</span><span class="role ${p.role==='werewolf'?'w':''}">${ROLES[p.role].icon} ${ROLES[p.role].label}</span>${inGame?`<button data-act="toggleAlive" data-id="${p.id}" title="Fix a mistake">${p.alive?'☠':'↩'}</button>`:''}</li>`).join('')||'<li class="muted">No players yet</li>'}</ul>`;
+  el.innerHTML=`<details class="panel players players-wrap ${S.hideRoles?'hideroles':''}" ${mobile&&S.phase!=='setup'?'':'open'}>
+    <summary><h3 style="display:inline">Players</h3> <span class="muted small">${al} alive of ${n}${known&&inGame?` · 🐺 ${wa} wolves alive`:''}</span></summary>
+    ${list}<label class="small row" style="margin-top:10px"><input type="checkbox" data-input="hideRoles" ${S.hideRoles?'checked':''}> Blur roles (press to peek)</label></details>
+  ${inGame?`<div class="panel"><h3>End the game by hand</h3><div class="row"><button data-act="endVillage">Villagers win</button><button data-act="endWolves">Werewolves win</button></div></div>`:''}
+  <div class="panel small muted"><b>Mac keys:</b> H howl · P pack · G growl · T thunder · O horn · C creepy horn · R riser · D drumroll · Y timpani · N gong · K kill · B heartbeat · X clock · W whisper · L bells · M music · Esc stop</div>`;
+}
+function renderBar(){
+  const b=document.getElementById('bar');if(!b)return;b.classList.toggle('open',barOpen);
+  const btn=(act,label,key,on)=>`<button class="${on?'on':''}" data-act="${act}">${label}<kbd>${key}</kbd></button>`;
+  b.innerHTML=`<div class="grid">
+    <button class="more" data-act="barMore">${barOpen?'▾ Less':'▴ All'}</button>
+    ${btn('sStop','⏹ Stop','Esc')}${btn('sKill','🩸 Kill','K')}${btn('sHowl','🐺 Howl','H')}${btn('sPack','🐺🐺 Pack','P')}${btn('sThunder','⛈ Thunder','T')}${btn('sHorn','📯 Horn','O')}
+    ${btn('sCreepy','👁 Creepy horn','C')}${btn('sRiser','📈 Riser','R')}${btn('sDrum','🥁 Drumroll','D',!!loops.snare_roll)}${btn('sTimp','🥁 Timpani','Y')}${btn('sGong','🥢 Gong','N')}
+    ${btn('sHeart','❤️ Heartbeat','B',!!loops.heartbeat)}${btn('sClock','⏱ Clock','X',!!loops.clock)}${btn('sGrowl','😈 Growl','G')}${btn('sWhisper','👻 Whisper','W')}${btn('sBells','🔔 Bells','L')}
+    ${btn('sMusic',`🎵 ${bedKind==='night'?'Night':bedKind==='day'?'Day':bedKind==='vote'?'Vote':'Music off'}`,'M',!!bedKind)}
+  </div>`;
+}
+function renderSettings(){
+  const el=document.getElementById('settings');el.hidden=!showSettings;if(!showSettings)return;
+  el.innerHTML=`<h3 style="margin:0 0 6px">Sound</h3>
+    <label>Master volume</label><input type="range" min="0" max="1" step="0.05" value="${S.master}" data-input="master">
+    <label>Music (under your voice)</label><input type="range" min="0" max="1" step="0.05" value="${S.musicVol}" data-input="musicVol">
+    <label>Sound effects</label><input type="range" min="0" max="1" step="0.05" value="${S.sfxVol}" data-input="sfxVol">
+    <p class="small muted">Tip: keep music low enough that everyone hears your voice. The effects can be loud.</p>
+    <div id="phoneLink" class="small"></div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="toggleSettings">Close</button></div>`;
+  fetch('address.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{if(t.trim().startsWith('<'))t='';t=t.trim();const pl=document.getElementById('phoneLink');if(pl&&t)pl.innerHTML=`<p><b>iPhone link:</b><br><span style="font-size:20px;color:var(--gold)">${esc(t)}</span><br><span class="muted">Open in Safari on the iPhone (same Wi-Fi or your hotspot).</span></p>`;}).catch(()=>{});
+}
+function updateClocks(){const d=S.day;if(!d)return;const c=document.getElementById('dayClock');if(c){c.textContent=mmss(d.left);c.classList.toggle('warn',d.left<=60);}const x=document.getElementById('defClock');if(x){x.textContent=d.defLeft;x.classList.toggle('warn',d.defLeft<=10);}}
+
+/* =========================  INPUT  ========================= */
+function syncNames(){const lines=S.names.split('\n').map(s=>s.trim()).filter(Boolean),used=new Set();S.players=lines.map((name,i)=>{const old=S.players.find(p=>p.name===name&&!used.has(p.id));if(old){used.add(old.id);return old;}return{id:'p'+Date.now().toString(36)+i,name,role:'unknown',alive:true};});}
+const INPUT={
+  names(t){S.names=t.value;syncNames();save();renderSetupParts();renderSide();},
+  role(t){const p=S.players.find(p=>p.id===t.dataset.id);if(p)p.role=t.value;save();renderSetupParts();renderSide();},
+  useSeer(t){S.useSeer=t.checked;save();renderSetupParts();},useDoctor(t){S.useDoctor=t.checked;save();renderSetupParts();},useWitch(t){S.useWitch=t.checked;save();renderSetupParts();},
+  dayMinutes(t){S.dayMinutes=Math.max(1,Math.min(30,Number(t.value)||5));save();},
+  announceHealed(t){S.announceHealed=t.checked;save();},
+  hideRoles(t){S.hideRoles=t.checked;save();renderSide();},
+  master(t){S.master=Number(t.value);applyVolumes();save();},musicVol(t){S.musicVol=Number(t.value);applyVolumes();save();},sfxVol(t){S.sfxVol=Number(t.value);applyVolumes();save();},
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;unlock();ctx.resume();const name=b.dataset.act,f=ACT[name];if(!f)return;
+  const track=!NO_UNDO.has(name)&&!/^s[A-Z]/.test(name),snap=track?JSON.stringify(S):null;
+  f(b.dataset,b);
+  if(track&&JSON.stringify(S)!==snap){HIST.push(snap);if(HIST.length>100)HIST.shift();updateUndo();}
+});
+document.addEventListener('toggle',e=>{if(e.target.id==='nightNotes'){S.notesOpen=e.target.open;save();}},true);
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.input&&INPUT[t.dataset.input]&&t.type!=='checkbox'&&t.tagName!=='SELECT')INPUT[t.dataset.input](t);});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.input&&INPUT[t.dataset.input]&&(t.type==='checkbox'||t.tagName==='SELECT'||t.type==='number'))INPUT[t.dataset.input](t);});
+document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;const a=KEYS[e.key.toLowerCase()];if(!a)return;e.preventDefault();unlock();ACT[a]();});
+document.getElementById('gateBtn').addEventListener('click',()=>{unlock();document.getElementById('gate').remove();});
+if(!document.documentElement.requestFullscreen)document.getElementById('fsBtn').style.display='none';
+
+if(S.phase==='setup')syncNames();
+if(S.phase==='intro')S.phase='setup';
+render();loadAll();
+</script>
+</body>
+</html>
