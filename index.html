@@ -173,7 +173,7 @@ details.players-wrap summary{cursor:pointer;list-style:none}
 'use strict';
 /* =========================  STATE  ========================= */
 const KEY='werewolf-xmas-2026-v2';
-const DEF={phase:'setup',names:'',players:[],wolves:3,useSeer:true,useDoctor:true,docName:'Doctor',notesOpen:true,nightLog:[],useWitch:true,witchHeal:true,witchPoison:true,round:0,night:null,day:null,winner:null,dayMinutes:5,announceHealed:true,hideRoles:false,master:1,musicVol:0.6,sfxVol:1};
+const DEF={phase:'setup',names:'',players:[],wolves:3,useSeer:true,useDoctor:true,docName:'Doctor',notesOpen:true,nightLog:[],useWitch:true,witchHeal:true,witchPoison:true,round:0,night:null,day:null,winner:null,dayMinutes:5,partyName:"Galaura Eye Clinic and Miguelito's Christmas party",announceHealed:true,hideRoles:false,master:1,musicVol:0.6,sfxVol:1};
 let S=load();
 let showSettings=false,barOpen=false,building=false;
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s){const m=Object.assign(JSON.parse(JSON.stringify(DEF)),s);if(m.day){m.day.running=false;if(m.day.stage==='building')m.day.stage='sunrise';if(m.day.stage==='defense')m.day.stage='vote-ready';if(m.day.stage==='voting')m.day.stage='vote-ready';if(m.day.stage==='countdown')m.day.stage='pointUp';if(m.day.stage==='cardBuild')m.day.stage='killed';}if(m.night&&m.night.stage==='fake')m.night.stage='asleep';return m;}}catch(e){}return JSON.parse(JSON.stringify(DEF));}
@@ -555,7 +555,7 @@ function render(){
   document.body.className=S.phase==='night'||S.phase==='intro'?'':S.phase==='day'?'day':S.phase==='over'?'over':'';
   const chip=document.getElementById('phaseChip');
   chip.className='chip '+(S.phase==='night'||S.phase==='intro'?'night':S.phase==='day'?'day':S.phase==='over'?'over':'');
-  chip.textContent=S.phase==='setup'?'Setup':S.phase==='rules'?'📜 Rules':S.phase==='intro'?'Intro':S.phase==='night'?`🌙 Night ${S.round}`:S.phase==='day'?`☀️ Day ${S.round}`:'Game over';
+  chip.textContent=S.phase==='setup'?'Setup':S.phase==='rules'?'📖 Guide':S.phase==='intro'?'Intro':S.phase==='night'?`🌙 Night ${S.round}`:S.phase==='day'?`☀️ Day ${S.round}`:'Game over';
   renderStage();renderSide();renderBar();
 }
 const script=(html)=>`<div class="script"><span class="lbl">🎙 Read aloud</span>${html}</div>`;
@@ -568,10 +568,10 @@ function renderStage(){
 function setupHTML(){
   return `
   <div class="panel center"><div class="row" style="justify-content:center">
-    <button class="big" data-act="rules">📜 House rules</button>
+    <button class="big" data-act="rules">📖 Game guide</button>
     <button class="big" data-act="intro">🎙 Play the intro</button>
     <button class="big moon" data-act="startGame">🌙 Start the first Night</button></div>
-    <p class="muted small">Fill in steps 1 to 3 below first. Then explain the house rules, play the intro, and start the first Night.</p></div>
+    <p class="muted small">Fill in steps 1 to 3 below first. Then open the Game guide: it walks you through explaining the game, the intro, and the first Night.</p></div>
   <div class="panel"><h2 class="serif">1. Who is playing?</h2>
     <p class="muted small">One name per line. Leave yourself out, you are the Moderator.</p>
     <textarea id="names" data-input="names" rows="8" placeholder="Type one name per line" autocapitalize="words" autocorrect="off">${esc(S.names)}</textarea>
@@ -582,6 +582,7 @@ function setupHTML(){
     <div id="roles"></div></div>
   <div class="panel"><h2 class="serif">4. Day rules</h2>
     <div class="row">Day time limit <input type="number" min="1" max="30" data-input="dayMinutes" value="${S.dayMinutes}"> minutes</div>
+    <div class="row" style="margin-top:10px">Party name for the intro story <input type="text" data-input="partyName" value="${esc(PARTY())}" style="flex:1;min-width:200px"></div>
     <label class="row" style="margin-top:10px"><input type="checkbox" data-input="announceHealed" ${S.announceHealed?'checked':''}> Announce who was healed at sunrise (your Moderator card says to)</label>
     <p class="muted small">The Day timer pauses during the 30 second defense and the vote.</p></div>`;
 }
@@ -613,30 +614,54 @@ function renderSetupParts(){
     <div class="row"><button data-act="randomRoles">🎲 Random roles (practice only)</button><button data-act="clearRoles">Clear roles</button></div>`
     :'<p class="muted">Add names above first.</p>';
 }
+const PARTY=()=>(S.partyName||'').trim()||"Galaura Eye Clinic and Miguelito's Christmas party";
+const NUMW=n=>['no','one','two','three','four','five','six','seven','eight'][n]||String(n);
 function rulesHTML(){
-  const sec=(icon,title,items)=>`<div class="rsec"><h3>${icon} ${title}</h3><ul>${items.filter(Boolean).map(i=>`<li>${i}</li>`).join('')}</ul></div>`;
-  return `<div class="rules"><span class="lbl">📜 House rules <span class="muted">(explain in your own words)</span></span>
-  ${sec('🎯','How to win',[
-    'The <b>Villagers</b> win when <b>every Werewolf is dead.</b>',
-    'The <b>Werewolves</b> win when there are <b>as many Werewolves as Villagers.</b>'])}
+  const sec=(icon,title,items,note)=>`<div class="rsec"><h3>${icon} ${title}</h3>${note?`<p class="muted small" style="margin:0 0 6px">${note}</p>`:''}<ul>${items.filter(Boolean).map(i=>`<li>${i}</li>`).join('')}</ul></div>`;
+  const part=(n,t)=>`<h2 class="serif" style="margin:22px 0 6px">${n}. ${t}</h2>`;
+  const w=S.wolves;
+  return `<div class="rules"><span class="lbl">📖 Game guide <span class="muted">(go from top to bottom, in your own words)</span></span>
+  ${part(1,'Welcome')}
+  ${sec('👋','What is this game?',[
+    'Tonight we play <b>Werewolf</b>, a game of <b>secrets, lies and reading faces.</b>',
+    `Hidden among us are <b>${NUMW(w)} Werewolves.</b> They look like everyone else. They are our friends and our workmates.`,
+    'At <b>night</b>, while everyone sleeps, the Werewolves secretly kill one person.',
+    'In the <b>day</b>, everyone wakes up, talks, argues, and <b>votes</b> to kill the person they think is a Werewolf.',
+    'I am the <b>Moderator</b>. I am not playing. I tell the story and I know every card.'],'Read or say this first, to get everyone in the mood.')}
+  ${sec('💡','What is it really about?',[
+    '<b>Trust.</b> Who do you believe? Who is lying to your face?',
+    '<b>Watching people.</b> A nervous laugh, a quiet friend, someone who talks too much.',
+    '<b>Teamwork.</b> The Village only wins if it works together.',
+    'You will find out who in this room is a <b>very good liar.</b> 😄'])}
+  ${part(2,'The characters')}
+  ${sec('🎭','Two teams',[
+    `🐺 <b>The Werewolves</b> (${w}). They know each other. They want to kill the Village one by one without getting caught.`,
+    '🧑‍🌾 <b>The Village</b>: everyone else. They do not know who anyone is. They must find the Werewolves.'])}
+  ${sec('🃏','The cards',[
+    '🐺 <b>Werewolf:</b> wakes up at night with the other Werewolves and chooses one person to kill.',
+    S.useSeer&&'🔮 <b>Seer</b> (Village team): each night, points at one person, and I show if they are a Werewolf or not.',
+    S.useDoctor&&`${DI()} <b>${DN()}</b> (Village team): each night, chooses one person to protect from the Werewolves. Can protect themselves.`,
+    S.useWitch&&'🧪 <b>Witch</b> (Village team): sees who the Werewolves attacked. Has one potion to <b>save</b> that person, and one <b>poison</b> to kill anyone. Each works only once in the whole game.',
+    S.useWitch&&S.useDoctor&&`⚠️ The ${DN()} stops the Werewolves. <b>Nothing stops the poison.</b>`,
+    '🧑‍🌾 <b>Villager:</b> no special power. Your weapon is your <b>brain and your mouth.</b> Talk, ask questions, and vote well.'])}
+  ${part(3,'How the game ends')}
+  ${sec('🏁','Who wins',[
+    '🧑‍🌾 <b>The Village wins</b> when <b>every Werewolf is dead.</b>',
+    `🐺 <b>The Werewolves win</b> when there are <b>as many Werewolves alive as everyone else.</b> For example, 2 Werewolves and 2 Villagers left.`,
+    'If you die, you still <b>win or lose with your team.</b> So keep watching!',
+    'At the end, <b>everyone shows their card.</b>'])}
+  ${part(4,'House rules')}
   ${sec('🃏','Your card',[
     'Look at your card, then keep it <b>secret.</b>',
     'Never show it to anyone until the game is over. No swapping, no peeking at other cards.',
     'Only one exception: if the Village <b>votes you out</b>, you show your card to everyone.'])}
   ${sec('🌙','At night',[
-    'When I say <b>"close your eyes"</b>, everyone closes their eyes and keeps them closed.',
+    'When I say <b>"close your eyes"</b>, everyone bows their head and <b>covers their eyes with both hands.</b>',
     '<b>No talking at night.</b> Not a word, not a whisper, not a laugh.',
     'Only open your eyes when I call <b>your</b> role.',
     'Even when your eyes are open, <b>you still cannot talk.</b> Point only.',
     'Everyone <b>slaps their knees</b> during the night, so nobody can hear who is moving.',
-    '<b>No peeking.</b> If you peek, the game is ruined for everyone.'])}
-  ${sec('🎭','The roles',[
-    '🐺 <b>Werewolves</b> wake up together and choose one person to kill each night.',
-    S.useDoctor&&`${DI()} The <b>${DN()}</b> chooses one person to protect from the Werewolves each night.`,
-    S.useSeer&&'🔮 The <b>Seer</b> points at one person, and I show if they are a Werewolf.',
-    S.useWitch&&'🧪 The <b>Witch</b> sees who the Werewolves attacked. She has one potion to <b>save</b> that person, and one <b>poison</b> to kill anyone. Each works only once in the whole game.',
-    S.useWitch&&S.useDoctor&&`⚠️ The ${DN()} stops the Werewolves. <b>Nothing stops the poison.</b>`,
-    '🧑‍🌾 <b>Villagers</b> sleep all night. In the day, they find the Werewolves.'])}
+    '<b>No peeking.</b> Caught peeking? You <b>sing a Christmas song!</b> 🎶'])}
   ${sec('☀️','During the day',[
     'When I say <b>"the Village awakens"</b>, everyone opens their eyes.',
     'I will announce who died in the night.',
@@ -655,20 +680,22 @@ function rulesHTML(){
     'Phones down during the game.',
     'Do not get angry. It is only a game. <b>No hard feelings after!</b>',
     'My word as Moderator is final.'])}
+  ${part(5,'Next: the story')}
+  <p class="muted">Ask everyone: <b>"Any questions?"</b> Then dim the lights and play the intro. It ends straight into the first Night.</p>
   </div>
   <div class="panel center"><div class="row" style="justify-content:center">
-    <button class="big" data-act="rulesDone">↩ Back to setup</button>
-    <button class="big" data-act="intro">🎙 Play the intro</button>
-    <button class="big moon" data-act="startGame">🌙 Start the first Night</button></div></div>`;
+    <button class="big primary" data-act="intro">🎙 Play the intro</button>
+    <button class="big moon" data-act="startGame">🌙 Start the first Night</button>
+    <button class="big" data-act="rulesDone">↩ Back to setup</button></div></div>`;
 }
 function introHTML(){
-  const st=S.introStep||0;
-  let h=script(`<p>Welcome... to the Village.</p><p>It is Christmas night. The snow is falling... and everyone is home.</p><p>But tonight... <b>${S.wolves} of you</b> are not who you seem.</p><p>They smile at you. They eat with you. They laugh at your jokes.</p>`);
-  if(st===0)return h+`<div class="center"><button class="big primary" data-act="introHit">💥 Next</button></div>`;
-  h+=script(`<p>And when the Night comes...</p><p><b>they hunt.</b></p><p>Villagers... find them before it is too late.</p>`);
-  if(st===1)return h+`<div class="center"><button class="big primary" data-act="introEnd">🥁 Build up to the start</button><p class="muted small">The build lasts about 10 seconds. Read the last line slowly over it.</p></div>`;
-  h+=script(`<p><b>Let the game... BEGIN.</b> <span class="dir">[say it right as the hit lands]</span></p>`);
-  return h+`<div class="center"><button class="big" data-act="introDone">Done, back to setup</button> <button class="big moon" data-act="startGame">🌙 Start the first Night</button></div>`;
+  const st=S.introStep||0,w=S.wolves,ww=NUMW(w);
+  let h=script(`<p>Look around you.</p><p>Tonight is our <b>${esc(PARTY())}.</b> The food is ready. The music is playing. Everyone you see is a friend.</p><p>Or so you think.</p><p class="dir">[pause]</p><p>Because <b>${ww} of the people</b> in this room tonight... <b>are not human.</b></p>`);
+  if(st===0)return h+`<div class="center"><button class="big primary" data-act="introHit">💥 Next</button><p class="muted small">A horn and a howl. Wait for the howl, then read on.</p></div>`;
+  h+=script(`<p>They came to the party like everyone else.</p><p>They hugged you. They ate with you. They laughed at your jokes.</p><p>But when the lights go out... <b>they hunt.</b></p><p>And before Christmas morning... ${w===1?'it':'they'} will take one of you. <b>Then another. And another.</b></p>`);
+  if(st===1)return h+`<div class="center"><button class="big primary" data-act="introEnd">🥁 Build up to the start</button><p class="muted small">The build lasts about 10 seconds. Read the last part slowly over it.</p></div>`;
+  h+=script(`<p>So look at the person beside you. <b>Look closely.</b></p><p>Can you trust them?</p><p>Village... find ${w===1?'the Werewolf':'these '+ww+' Werewolves'} before it is too late.</p><p><b>Let the game... BEGIN.</b> <span class="dir">[say it right as the hit lands]</span></p>`);
+  return h+`<div class="center"><button class="big moon" data-act="startGame">🌙 Start the first Night</button> <button class="big" data-act="introDone">Back to setup</button></div>`;
 }
 function stepChips(){const n=S.night;return `<div class="steps">${n.steps.map((s,i)=>`<span class="${i===n.idx?'now':i<n.idx||n.stage==='dawn'?'done':''}">${STEP[s].name}</span>`).join('')}<span class="${n.stage==='dawn'?'now':''}">Dawn</span></div>`;}
 function nightHTML(){
@@ -849,6 +876,7 @@ const INPUT={
   useSeer(t){S.useSeer=t.checked;save();renderSetupParts();},useDoctor(t){S.useDoctor=t.checked;save();renderSetupParts();},useWitch(t){S.useWitch=t.checked;save();renderSetupParts();},
   dayMinutes(t){S.dayMinutes=Math.max(1,Math.min(30,Number(t.value)||5));save();renderSetupParts();},
   announceHealed(t){S.announceHealed=t.checked;save();},
+  partyName(t){S.partyName=t.value;save();},
   hideRoles(t){S.hideRoles=t.checked;save();renderSide();},
   master(t){S.master=Number(t.value);applyVolumes();save();},musicVol(t){S.musicVol=Number(t.value);applyVolumes();save();},sfxVol(t){S.sfxVol=Number(t.value);applyVolumes();save();},
 };
