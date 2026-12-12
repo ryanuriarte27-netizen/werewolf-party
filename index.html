@@ -348,6 +348,21 @@ function stopAll(){
 
 /* =========================  GAME LOGIC  ========================= */
 function suggestWolves(n){return n<=10?2:n<=15?3:4;}
+const WITCH_FROM=12;
+function witchTip(n){
+  if(n<4)return'';
+  const rec=n>=WITCH_FROM;
+  const msg=rec?`🧪 <b>${n} players: use the Witch.</b> With ${WITCH_FROM} or more players she adds drama.`:`🧪 <b>${n} players: no Witch needed.</b> Below ${WITCH_FROM} players the game is better without her.`;
+  const off=rec!==!!S.useWitch;
+  return `<p class="${off?'warn':'muted'} small" style="margin:8px 0 0">${msg}${off?(rec?' Tick Witch above.':' Untick Witch above.'):' ✓'}</p>`;
+}
+function lengthTip(n){
+  if(n<4)return'';
+  const w=Math.max(1,S.wolves),fast=Math.max(1,Math.ceil((n-2*w)/2));
+  const lo=Math.min(w,fast),hi=Math.max(lo+2,fast),round=S.dayMinutes+6;
+  const r5=x=>Math.max(5,Math.round(x/5)*5);
+  return `<p class="muted small" style="margin:8px 0 0">⏱ <b>About ${r5(lo*round+5)} to ${r5(hi*round+5)} minutes.</b> ${lo} to ${hi} rounds of about ${round} minutes (night, reveal, ${S.dayMinutes} minute day, vote), plus about 5 minutes for the rules and the intro.</p>`;
+}
 function deck(){const n=S.players.length,sp={werewolf:S.wolves,seer:S.useSeer?1:0,doctor:S.useDoctor?1:0,witch:S.useWitch?1:0};sp.villager=n-sp.werewolf-sp.seer-sp.doctor-sp.witch;return sp;}
 function buildSteps(){return['wolves',S.useDoctor&&'doctor',S.useSeer&&'seer',S.useWitch&&'witch'].filter(Boolean);}
 const STEP={
@@ -428,7 +443,7 @@ const ACT={
     if(S.phase==='night'){const n=S.night,st=n.steps[n.idx];if(n.stage!=='awake')return;
       if(st==='wolves'){const t=S.players.find(p=>p.id===d.id);if(t&&t.role==='werewolf')return;}
       if(st==='seer'){if(n.seerTarget)return;n.seerTarget=d.id;}
-      if(st==='witch'&&!n.mode)return;n.sel=d.id;save();renderStage();}
+      if(st==='witch'&&!n.mode)return;if(st==='witch'&&n.mode==='heal'&&d.id!==n.wolfTarget)return;n.sel=d.id;save();renderStage();}
     else if(S.phase==='day'&&S.day.stage==='pointed'){loopOff('heartbeat',.4);S.day.accusedId=d.id;S.day.stage='seconded';S.day.alert='';CUE.accuse();save();render();}
   },
   wolvesDone(d){const n=S.night;n.wolfTarget=d.none?null:n.sel;n.stage='asleep';save();render();},
@@ -439,12 +454,13 @@ const ACT={
   witchDone(){const n=S.night;n.witchAct=n.mode;n.witchTarget=n.sel;if(n.mode==='heal')S.witchHeal=false;else S.witchPoison=false;n.mode=null;n.stage='asleep';save();render();},
   sunrise(){
     const n=S.night;
-    const healed=new Set([n.docTarget,n.witchAct==='heal'?n.witchTarget:null].filter(Boolean));
+    // Rule: the Savior and the Witch's heal only stop the Werewolves. Nothing stops the poison.
+    const wolfSaved=!!n.wolfTarget&&(n.docTarget===n.wolfTarget||(n.witchAct==='heal'&&n.witchTarget===n.wolfTarget));
+    const poisoned=n.witchAct==='poison'?n.witchTarget:null;
     const events=[];
-    const saved=[...new Set([n.wolfTarget,n.witchAct==='poison'?n.witchTarget:null].filter(id=>id&&healed.has(id)))];
-    if(S.announceHealed)saved.forEach(id=>events.push({id,how:'healed'}));
-    if(n.wolfTarget&&!healed.has(n.wolfTarget))events.push({id:n.wolfTarget,how:'wolf'});
-    if(n.witchAct==='poison'&&n.witchTarget&&!healed.has(n.witchTarget)&&n.witchTarget!==n.wolfTarget)events.push({id:n.witchTarget,how:'poison'});
+    if(S.announceHealed&&wolfSaved&&n.wolfTarget!==poisoned)events.push({id:n.wolfTarget,how:'healed'});
+    if(n.wolfTarget&&!wolfSaved&&n.wolfTarget!==poisoned)events.push({id:n.wolfTarget,how:'wolf'});
+    if(poisoned)events.push({id:poisoned,how:'poison'});
     if(!events.length)events.push({id:null,how:'none'});
     S.nightLog=(S.nightLog||[]).concat([nightEntry(n)]);
     S.phase='day';S.day={left:S.dayMinutes*60,running:false,stage:'sunrise',queue:events,shown:[],accusedId:null,defLeft:30,alert:''};
@@ -579,6 +595,7 @@ function renderSetupParts(){
       <label><input type="checkbox" data-input="useSeer" ${S.useSeer?'checked':''}> Seer</label>
       <label><input type="checkbox" data-input="useDoctor" ${S.useDoctor?'checked':''}> ${DN()}</label>
       <label><input type="checkbox" data-input="useWitch" ${S.useWitch?'checked':''}> Witch (optional)</label></div>
+    ${witchTip(n)}${lengthTip(n)}
     ${S.useDoctor?`<div class="row" style="margin-top:10px"><span>Call the Doctor card:</span>
       <button class="${S.docName!=='Savior'?'primary':''}" data-act="docName" data-name="Doctor">⛑️ Doctor</button>
       <button class="${S.docName==='Savior'?'primary':''}" data-act="docName" data-name="Savior">🛡️ Savior</button>
@@ -615,9 +632,10 @@ function rulesHTML(){
     '<b>No peeking.</b> If you peek, the game is ruined for everyone.'])}
   ${sec('🎭','The roles',[
     '🐺 <b>Werewolves</b> wake up together and choose one person to kill each night.',
-    S.useDoctor&&`${DI()} The <b>${DN()}</b> chooses one person to save each night.`,
+    S.useDoctor&&`${DI()} The <b>${DN()}</b> chooses one person to protect from the Werewolves each night.`,
     S.useSeer&&'🔮 The <b>Seer</b> points at one person, and I show if they are a Werewolf.',
-    S.useWitch&&'🧪 The <b>Witch</b> has one potion to save and one potion to kill. Each can be used only once in the whole game.',
+    S.useWitch&&'🧪 The <b>Witch</b> sees who the Werewolves attacked. She has one potion to <b>save</b> that person, and one <b>poison</b> to kill anyone. Each works only once in the whole game.',
+    S.useWitch&&S.useDoctor&&`⚠️ The ${DN()} stops the Werewolves. <b>Nothing stops the poison.</b>`,
     '🧑‍🌾 <b>Villagers</b> sleep all night. In the day, they find the Werewolves.'])}
   ${sec('☀️','During the day',[
     'When I say <b>"the Village awakens"</b>, everyone opens their eyes.',
@@ -689,8 +707,9 @@ function nightHTML(){
         :`<div class="result vill">👎 THUMBS DOWN<span class="sub">${esc(p.name)} is a Villager</span></div>`;
       h+=`<p class="muted small">Show the Seer your thumb silently. No sound plays here, so nobody can guess.</p><button class="big moon" data-act="seerDone">Done →</button>`;}
   }else if(step==='witch'){
-    h+=`<div class="private">Werewolves' victim: <b>${esc(pName(n.wolfTarget))}</b><br>Heal potion: <b>${S.witchHeal?'available':'used'}</b> · Poison: <b>${S.witchPoison?'available':'used'}</b></div>`;
-    if(!n.mode)h+=`<div class="row"><button class="big good" data-act="witchMode" data-mode="heal" ${S.witchHeal?'':'disabled'}>💚 Heal</button><button class="big danger" data-act="witchMode" data-mode="poison" ${S.witchPoison?'':'disabled'}>☠️ Poison</button><button class="big" data-act="witchPass">Pass</button></div>`;
+    h+=`<div class="private">Werewolves' victim: <b>${esc(pName(n.wolfTarget))}</b><br>Heal potion: <b>${S.witchHeal?'available':'used'}</b> · Poison: <b>${S.witchPoison?'available':'used'}</b><br><span class="small">Heal can only save the Werewolves' victim. Poison always kills, even someone the ${DN()} protected.</span></div>`;
+    if(!n.mode)h+=`<div class="row"><button class="big good" data-act="witchMode" data-mode="heal" ${S.witchHeal&&n.wolfTarget?'':'disabled'}>💚 Heal ${n.wolfTarget?esc(pName(n.wolfTarget)):''}</button><button class="big danger" data-act="witchMode" data-mode="poison" ${S.witchPoison?'':'disabled'}>☠️ Poison</button><button class="big" data-act="witchPass">Pass</button></div>`;
+    else if(n.mode==='heal')h+=`<p>The Witch saves <b>${esc(pName(n.wolfTarget))}</b> from the Werewolves.</p><div class="row"><button class="big good" data-act="witchDone" ${n.sel?'':'disabled'}>Confirm heal: ${esc(pName(n.wolfTarget))}</button><button data-act="witchMode">Back</button></div>`;
     else h+=`<p>Tap who the Witch wants to ${n.mode}.</p>${tiles(al,n.sel)}<div class="row"><button class="big ${n.mode==='heal'?'good':'danger'}" data-act="witchDone" ${n.sel?'':'disabled'}>Confirm ${n.mode}: ${esc(n.sel?pName(n.sel):'...')}</button><button data-act="witchMode">Back</button></div>`;
   }
   return h+'</div>';
@@ -706,14 +725,16 @@ function nightEntry(n){return{round:S.round,wolf:n.wolfTarget,doc:n.docTarget,se
 function notesList(e){
   if(!e.round)e=nightEntry(e);
   const nm=id=>id?`<b>${esc(pName(id))}</b>`:'<b>nobody</b>';
-  const healedBy=id=>id&&e.doc===id?` <span class="good">(saved by the ${DN()})</span>`:id&&e.witchAct==='heal'&&e.witchTarget===id?' <span class="good">(saved by the Witch)</span>':'';
-  const dead=[e.wolf&&!healedBy(e.wolf)&&e.wolf,e.witchAct==='poison'&&e.witchTarget&&!healedBy(e.witchTarget)&&e.witchTarget].filter(Boolean);
+  const wolfSaver=e.wolf?(e.doc===e.wolf?`the ${DN()}`:e.witchAct==='heal'&&e.witchTarget===e.wolf?'the Witch':''):'';
+  const poisoned=e.witchAct==='poison'?e.witchTarget:null;
+  const healedBy=id=>id&&id===e.wolf&&wolfSaver?` <span class="good">(saved by ${wolfSaver})</span>`:'';
+  const dead=[e.wolf&&!wolfSaver&&e.wolf,poisoned].filter(Boolean);
   const pl=id=>S.players.find(p=>p.id===id);
   let h='<ul class="notes">';
   h+=`<li>🐺 Werewolves attacked: ${nm(e.wolf)}${healedBy(e.wolf)}</li>`;
   if(e.steps.includes('doctor'))h+=`<li>${DI()} ${DN()} protected: ${nm(e.doc)}</li>`;
   if(e.steps.includes('seer'))h+=`<li>🔮 Seer checked: ${nm(e.seer)}${e.seer?(pl(e.seer)&&pl(e.seer).role==='werewolf'?' = <b class="warn">🐺 WEREWOLF</b>':pl(e.seer)&&pl(e.seer).role==='unknown'?' (role not set)':' = not a werewolf'):''}</li>`;
-  if(e.steps.includes('witch'))h+=`<li>🧪 Witch: ${e.witchAct==='heal'?'healed '+nm(e.witchTarget):e.witchAct==='poison'?'poisoned '+nm(e.witchTarget):'did nothing'}</li>`;
+  if(e.steps.includes('witch'))h+=`<li>🧪 Witch: ${e.witchAct==='heal'?'healed '+nm(e.witchTarget):e.witchAct==='poison'?'poisoned '+nm(e.witchTarget)+(e.witchTarget===e.doc?` <span class="warn">(the ${DN()} protected them, but poison always kills)</span>`:''):'did nothing'}</li>`;
   h+=`<li>☠️ Died: ${dead.length?[...new Set(dead)].map(nm).join(', '):'<b>nobody</b>'}</li></ul>`;
   return h;
 }
@@ -826,7 +847,7 @@ const INPUT={
   names(t){S.names=t.value;syncNames();save();renderSetupParts();renderSide();},
   role(t){const p=S.players.find(p=>p.id===t.dataset.id);if(p)p.role=t.value;save();renderSetupParts();renderSide();},
   useSeer(t){S.useSeer=t.checked;save();renderSetupParts();},useDoctor(t){S.useDoctor=t.checked;save();renderSetupParts();},useWitch(t){S.useWitch=t.checked;save();renderSetupParts();},
-  dayMinutes(t){S.dayMinutes=Math.max(1,Math.min(30,Number(t.value)||5));save();},
+  dayMinutes(t){S.dayMinutes=Math.max(1,Math.min(30,Number(t.value)||5));save();renderSetupParts();},
   announceHealed(t){S.announceHealed=t.checked;save();},
   hideRoles(t){S.hideRoles=t.checked;save();renderSide();},
   master(t){S.master=Number(t.value);applyVolumes();save();},musicVol(t){S.musicVol=Number(t.value);applyVolumes();save();},sfxVol(t){S.sfxVol=Number(t.value);applyVolumes();save();},
