@@ -176,7 +176,7 @@ const KEY='werewolf-xmas-2026-v2';
 const DEF={phase:'setup',names:'',players:[],wolves:3,useSeer:true,useDoctor:true,docName:'Doctor',notesOpen:true,nightLog:[],useWitch:true,witchHeal:true,witchPoison:true,round:0,night:null,day:null,winner:null,dayMinutes:5,announceHealed:true,hideRoles:false,master:1,musicVol:0.6,sfxVol:1};
 let S=load();
 let showSettings=false,barOpen=false,building=false;
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s){const m=Object.assign(JSON.parse(JSON.stringify(DEF)),s);if(m.day){m.day.running=false;if(m.day.stage==='building')m.day.stage='sunrise';if(m.day.stage==='defense')m.day.stage='vote-ready';if(m.day.stage==='voting')m.day.stage='vote-ready';if(m.day.stage==='countdown')m.day.stage='pointUp';}if(m.night&&m.night.stage==='fake')m.night.stage='asleep';return m;}}catch(e){}return JSON.parse(JSON.stringify(DEF));}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s){const m=Object.assign(JSON.parse(JSON.stringify(DEF)),s);if(m.day){m.day.running=false;if(m.day.stage==='building')m.day.stage='sunrise';if(m.day.stage==='defense')m.day.stage='vote-ready';if(m.day.stage==='voting')m.day.stage='vote-ready';if(m.day.stage==='countdown')m.day.stage='pointUp';if(m.day.stage==='cardBuild')m.day.stage='killed';}if(m.night&&m.night.stage==='fake')m.night.stage='asleep';return m;}}catch(e){}return JSON.parse(JSON.stringify(DEF));}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 const ROLES={villager:{label:'Villager',icon:'🧑‍🌾'},werewolf:{label:'Werewolf',icon:'🐺'},seer:{label:'Seer',icon:'🔮'},doctor:{get label(){return DN();},get icon(){return DI();}},witch:{label:'Witch',icon:'🧪'},unknown:{label:'Not set',icon:'❔'}};
 const DN=()=>S.docName==='Savior'?'Savior':'Doctor',DI=()=>S.docName==='Savior'?'🛡️':'⛑️';
@@ -488,6 +488,14 @@ const ACT={
   endDefense(){clearInterval(defInt);defInt=null;loopOff('clock',.2);loopOff('heartbeat',.4);CUE.gong();S.day.stage='vote-ready';save();render();},
   vote(){S.day.stage='voting';if(bedKind!=='vote')startBed('vote');play('timp_roll',{bass:4});loopOn('snare_roll',.9);save();render();},
   voteKill(){const d=S.day;loopOff('snare_roll',.15);stopBed(.4);markDead(d.accusedId);CUE.kill();d.stage='killed';save();render();},
+  revealCard(){const d=S.day;if(!d||d.stage!=='killed')return;d.stage='cardBuild';save();render();
+    play('timp_roll',{vol:2,bass:3});loopOn('heartbeat',.8);
+    revealT=setTimeout(()=>{revealT=null;loopOff('heartbeat',.3);
+      const p=S.players.find(x=>x.id===d.accusedId),r=p?p.role:'unknown';
+      if(r==='werewolf'){play('boom',{vol:.45,bass:6});play('horn_a',{vol:.6,bass:4});play(pick('h',['howl_a','howl_b','howl_c','howl_d']),{when:.6,vol:1.2,rate:.85});flash();}
+      else if(r!=='unknown'){CUE.gong();play('growl',{when:1.4,vol:.9,rate:.9});}
+      else play('boom',{vol:.4,bass:6});
+      d.stage='cardShown';save();render();},3000);},
   voteSpare(){const d=S.day;loopOff('snare_roll',.3);CUE.heal();d.stage='spared';save();startBed('day');render();},
   afterSpare(){const d=S.day;d.accusedId=null;if(bedKind!=='day')startBed('day');if(d.left<=0){d.stage='timeup';save();render();return;}d.stage='discuss';save();startDayTimer();render();},
   afterKill(){const w=computeWinner();if(w){ACT.ending(w);return;}ACT.startNight();},
@@ -502,7 +510,7 @@ const ACT={
     clearTimers();
     const keep={};['master','musicVol','sfxVol','hideRoles','announceHealed','dayMinutes'].forEach(k=>keep[k]=S[k]);
     S=Object.assign(JSON.parse(HIST.pop()),keep);const d=S.day,wasRunning=!!(d&&d.running);
-    if(d){d.running=false;if(d.stage==='building')d.stage='sunrise';if(d.stage==='defense')d.stage='seconded';if(d.stage==='countdown')d.stage='pointUp';}
+    if(d){d.running=false;if(d.stage==='building')d.stage='sunrise';if(d.stage==='defense')d.stage='seconded';if(d.stage==='countdown')d.stage='pointUp';if(d.stage==='cardBuild')d.stage='killed';}
     if(S.night&&S.night.stage==='fake')S.night.stage='asleep';
     const want=S.phase==='night'||S.phase==='intro'?'night':S.phase==='day'&&d&&['discuss','spared','timeup','revealed'].includes(d.stage)?'day':S.phase==='day'&&d&&['pointUp','countdown','pointed','tie','seconded','defense','vote-ready','voting'].includes(d.stage)?'vote':null;
     if(want!==bedKind){if(want)startBed(want);else stopBed(1.5);}
@@ -596,7 +604,8 @@ function rulesHTML(){
     'The <b>Werewolves</b> win when there are <b>as many Werewolves as Villagers.</b>'])}
   ${sec('🃏','Your card',[
     'Look at your card, then keep it <b>secret.</b>',
-    'Never show it to anyone until the game is over. No swapping, no peeking at other cards.'])}
+    'Never show it to anyone until the game is over. No swapping, no peeking at other cards.',
+    'Only one exception: if the Village <b>votes you out</b>, you show your card to everyone.'])}
   ${sec('🌙','At night',[
     'When I say <b>"close your eyes"</b>, everyone closes their eyes and keeps them closed.',
     '<b>No talking at night.</b> Not a word, not a whisper, not a laugh.',
@@ -613,7 +622,8 @@ function rulesHTML(){
   ${sec('☀️','During the day',[
     'When I say <b>"the Village awakens"</b>, everyone opens their eyes.',
     'I will announce who died in the night.',
-    '<b>If you are dead, you are out.</b> No talking, no hints, no faces, no showing your card. Just watch.',
+    '<b>If you are dead, you are out.</b> No talking, no hints, no faces. Just watch.',
+    'Killed at night? Your card stays <b>secret.</b> Voted out by the Village? You <b>show your card</b> to everyone.',
     `Everyone still alive has <b>${S.dayMinutes} minutes</b> to talk and find the Werewolves.`,
     'You may say you are <b>any role</b>, true or a lie. But never show your card.'])}
   ${sec('👉','How we vote',[
@@ -621,7 +631,8 @@ function rulesHTML(){
     'On <b>"3, 2, 1, POINT!"</b>, everyone points at the person they think is a Werewolf, all at the same time.',
     'The person with the <b>most fingers</b> gets <b>30 seconds</b> to defend themselves.',
     'Then the <b>final vote</b>: point at them to <b>kill</b>, or point at the <b>floor</b> to spare them.',
-    'If it is a <b>tie</b>, we point again.'])}
+    'If it is a <b>tie</b>, we point again.',
+    'Whoever is voted out <b>shows their card</b>. Did the Village catch a Werewolf?'])}
   ${sec('🎄','Have fun',[
     'Phones down during the game.',
     'Do not get angry. It is only a game. <b>No hard feelings after!</b>',
@@ -735,7 +746,10 @@ function dayHTML(){
   else if(d.stage==='defense')h+=script(`<p class="dir">[Let ${esc(pName(d.accusedId))} speak. Stay silent.]</p><p class="dir">[They may claim any role, true or a lie. No showing cards. Keep a blank face: never confirm or deny.]</p>`);
   else if(d.stage==='vote-ready')h+=script(`<p>Time is up.</p><p>Everyone... fingers <b>UP.</b></p><p>This is the <b>final</b> vote.</p>`);
   else if(d.stage==='voting')h+=script(`<p>If you want ${acc}... <b>DEAD</b>... point at them.</p><p>If you want them to live... point at the <b>floor.</b></p><p>Three... two... one... <b>POINT!</b></p><p class="dir">[count while the drums roll: more than half pointing at them = KILL]</p>`);
-  else if(d.stage==='killed')h+=script(`<p>The Village has spoken.</p><p>${acc}... is <b>DEAD.</b></p><p class="dir">[They may not speak or show their card.]</p>`);
+  else if(d.stage==='killed')h+=script(`<p>The Village has spoken.</p><p>${acc}... is <b>DEAD.</b></p><p>${acc}... <b>show your card</b> to the Village.</p><p class="dir">[tap Reveal as they turn the card around]</p>`);
+  else if(d.stage==='cardBuild')h+=script(`<p>${acc} was...</p><p class="dir">[let the drums roll]</p>`);
+  else if(d.stage==='cardShown'){const rp=S.players.find(x=>x.id===d.accusedId),rr=rp?rp.role:'unknown';
+    h+=script(rr==='werewolf'?`<p>${acc}... was a <b>WEREWOLF!</b></p><p>The Village got one!</p>`:rr==='unknown'?`<p class="dir">[Roles were not set in setup. Read the card yourself and announce it.]</p>`:`<p>${acc}... was a <b>${esc(ROLES[rr].label)}.</b></p><p>An innocent soul... and the Werewolves are <b>still among you.</b></p>`);}
   else if(d.stage==='spared')h+=script(`<p>${acc} is spared...</p><p><b>for now.</b></p>`);
   else if(d.stage==='timeup')h+=script(`<p><b>Time is up!</b></p><p>The talking is over.</p><p>Now... we <b>vote.</b></p>`);
   if(d.shown&&d.shown.some(e=>e.id))h+=`<div class="panel small">${d.shown.filter(e=>e.id).map(e=>`<span style="margin-right:14px">${e.how==='healed'?'💚':'☠️'} ${esc(pName(e.id))}</span>`).join('')}</div>`;
@@ -752,7 +766,11 @@ function dayHTML(){
   else if(d.stage==='defense')h+=`<div class="clock ${d.defLeft<=10?'warn':''}" id="defClock">${d.defLeft}</div><div class="center"><button data-act="endDefense">End early</button></div>`;
   else if(d.stage==='vote-ready')h+=`<button class="big primary wide" data-act="vote">🥁 Final vote (drums)</button>`;
   else if(d.stage==='voting')h+=`<div class="row"><button class="big danger" data-act="voteKill">☠️ Most point at them: KILL</button><button class="big" data-act="voteSpare">Most point at the floor: spare</button></div>`;
-  else if(d.stage==='killed'){const w=computeWinner();h+=w?`<button class="big danger wide" data-act="afterKill">🏁 Reveal the ending</button>`:`<button class="big moon wide" data-act="afterKill">🌙 Night falls</button>`;}
+  else if(d.stage==='killed')h+=`<button class="big primary wide" data-act="revealCard">🃏 Reveal the card</button><p class="muted small center">A 3 second drumroll, then the card. Night deaths stay secret.</p>`;
+  else if(d.stage==='cardBuild')h+=`<div class="building">🃏</div>`;
+  else if(d.stage==='cardShown'){const rp=S.players.find(x=>x.id===d.accusedId),rr=rp?rp.role:'unknown',w=computeWinner();
+    h+=(rr==='unknown'?`<div class="bigname">${esc(pName(d.accusedId))}</div>`:`<div class="bigname ${rr==='werewolf'?'dead':'saved'}">${ROLES[rr].icon} ${rr==='werewolf'?'WEREWOLF!':esc(ROLES[rr].label)}</div>`)+
+      (w?`<button class="big danger wide" data-act="afterKill">🏁 Reveal the ending</button>`:`<button class="big moon wide" data-act="afterKill">🌙 Night falls</button>`);}
   else if(d.stage==='spared')h+=`<button class="big wide" data-act="afterSpare">Back to the discussion</button>`;
   else if(d.stage==='timeup')h+=`<button class="big primary wide" data-act="callVote">✋ Time to vote</button><div class="row" style="margin-top:10px"><button class="moon" data-act="startNight">🌙 Skip the vote, night falls</button></div>`;
   h+='</div>';
